@@ -8,6 +8,8 @@
 #include <string.h>
 
 #include <esp_log.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 #include <reader_v1_board.h>
 
 #include "reader_config.h"
@@ -18,8 +20,13 @@ static EpdiyHighlevelState g_hl;
 static bool g_initialized = false;
 static int g_partial_count = 0;
 static int g_last_temp_c = 25;
+static volatile uint32_t g_frame_seq = 0;
+static SemaphoreHandle_t g_fb_mutex = NULL;
 
 esp_err_t reader_disp_init(i2c_master_bus_handle_t shared_i2c_bus) {
+    if (g_fb_mutex == NULL) {
+        g_fb_mutex = xSemaphoreCreateRecursiveMutex();
+    }
     EpdI2cConfig epd_i2c = { .bus_handle = shared_i2c_bus };
     EpdInitConfig epd_cfg = { .i2c = shared_i2c_bus ? &epd_i2c : NULL };
     epd_init_with_config(&epd_board_reader_v1, &READER_V1_DISPLAY, EPD_LUT_64K, &epd_cfg);
@@ -78,6 +85,9 @@ void reader_disp_flush(bool force_full) {
     if (!g_initialized) {
         return;
     }
+    // Publish completed framebuffer sequence immediately for live Wi-Fi screen mirroring
+    g_frame_seq++;
+
     const reader_settings_t* cfg = reader_config_get();
     if (cfg->led_feedback) {
         reader_v1_led_set(true);
@@ -109,6 +119,8 @@ void reader_disp_flush_area(EpdRect area, enum EpdDrawMode mode) {
     if (!g_initialized) {
         return;
     }
+    g_frame_seq++;
+
     const reader_settings_t* cfg = reader_config_get();
     if (cfg->led_feedback) {
         reader_v1_led_set(true);
@@ -187,4 +199,107 @@ void reader_disp_draw_progress_bar(int x, int y, int w, int h, int pct) {
         EpdRect bar = { .x = x + 2, .y = y + 2, .width = fill_w, .height = h - 4 };
         epd_fill_rect(bar, 0x22, fb);
     }
+}
+
+void reader_disp_lock(void) {
+    if (g_fb_mutex != NULL) {
+        xSemaphoreTakeRecursive(g_fb_mutex, portMAX_DELAY);
+    }
+}
+
+void reader_disp_unlock(void) {
+    if (g_fb_mutex != NULL) {
+        xSemaphoreGiveRecursive(g_fb_mutex);
+    }
+}
+
+uint32_t reader_disp_frame_seq(void) {
+    return g_frame_seq;
+}
+
+esp_err_t reader_disp_stream_rle(reader_disp_chunk_cb_t cb, void* ctx) {
+    if (!g_initialized || cb == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    if (g_fb_mutex != NULL && xSemaphoreTakeRecursive(g_fb_mutex, pdMS_TO_TICKS(3000)) != pdTRUE) {
+        return ESP_ERR_TIMEOUT;
+    }
+
+    const uint8_t* fb = epd_hl_get_framebuffer(&g_hl);
+    uint16_t w = (uint16_t)epd_width();
+    uint16_t h = (uint16_t)epd_height();
+    size_t total = (size_t)(w / 2u) * (size_t)h;
+
+    reader_screen_hdr_t hdr = {
+        .magic = { 'E', 'S', 'C', 'R' },
+        .width = w,
+        .height = h,
+        .rotation = (uint8_t)epd_get_rotation(),
+        .encoding = 1,
+        .reserved = 0,
+        .seq = g_frame_seq,
+    };
+
+    esp_err_t err = cb((const uint8_t*)&hdr, sizeof(hdr), ctx);
+    if (err != ESP_OK) {
+        if (g_fb_mutex != NULL) {
+            xSemaphoreGiveRecursive(g_fb_mutex);
+        }
+        return err;
+    }
+
+    uint8_t out[2048];
+    size_t opos = 0;
+
+#define FLUSH_RLE()                   \
+    do {                              \
+        if (opos > 0) {               \
+            err = cb(out, opos, ctx); \
+            opos = 0;                 \
+            if (err != ESP_OK) {      \
+                goto done;            \
+            }                         \
+        }                             \
+    } while (0)
+
+    size_t pos = 0;
+    while (pos < total) {
+        if (pos + 1u < total && fb[pos] == fb[pos + 1u]) {
+            uint8_t val = fb[pos];
+            size_t run = 2;
+            while (pos + run < total && run < 129u && fb[pos + run] == val) {
+                run++;
+            }
+            if (opos + 2u > sizeof(out)) {
+                FLUSH_RLE();
+            }
+            out[opos++] = (uint8_t)(128u + (run - 2u));
+            out[opos++] = val;
+            pos += run;
+        } else {
+            size_t lit = 1;
+            while (pos + lit < total && lit < 128u) {
+                if (pos + lit + 1u < total && fb[pos + lit] == fb[pos + lit + 1u]) {
+                    break;
+                }
+                lit++;
+            }
+            if (opos + 1u + lit > sizeof(out)) {
+                FLUSH_RLE();
+            }
+            out[opos++] = (uint8_t)(lit - 1u);
+            memcpy(out + opos, fb + pos, lit);
+            opos += lit;
+            pos += lit;
+        }
+    }
+    FLUSH_RLE();
+
+#undef FLUSH_RLE
+
+done:
+    if (g_fb_mutex != NULL) {
+        xSemaphoreGiveRecursive(g_fb_mutex);
+    }
+    return err;
 }

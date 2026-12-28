@@ -66,6 +66,10 @@ void reader_config_set_resume(
 );
 esp_err_t reader_config_flush_resume_to_nvs(void);
 
+/** Save / load Plan A Wi-Fi STA credentials in NVS (works even without MicroSD). */
+esp_err_t reader_config_save_wifi(const char* ssid, const char* pass);
+bool reader_config_load_wifi(char* ssid_out, size_t ssid_len, char* pass_out, size_t pass_len);
+
 #ifdef __cplusplus
 }
 #endif

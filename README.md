@@ -15,7 +15,7 @@
   - **板级驱动**：[epd_board_reader_v1](src/board/epd_board_reader_v1.c) + [reader_v1_board.h](src/reader_v1_board.h)，同时修复原版 8-bit `lcd_driver.c` 反初始化越界 Bug，新增 `ED060KC1` / `ED060KD1` 屏定义。
   - **多格式阅读**：支持 **TXT**（UTF-8 / GBK / UTF-16 自动识别、CJK 标点避头尾、`.idx` 分页缓存与目录）、**Markdown (`.md`)**、**EPUB**（零依赖 ROM `miniz` 流式解包缓存与封面提取）、**CBZ 漫画 & JPG/PNG/BMP 单图**（ROM `tjpgd` + `tinfl` 解码 + 16 灰阶 Floyd-Steinberg 抖动 + 自然序号排序）。
   - **中文字库 & 书架**：`RBF1` 4-bit 抗锯齿中文字库引擎（PSRAM LRU 缓存，无字库自动回退内置英文）、**3×3 封面九宫格 / 列表双模式书架**（`240×320` 4bpp `.cov` 缩略图缓存）、多级子目录浏览与自动同步。
-  - **无线、OTA 与省电**：按需 **Wi-Fi 网页传书（STA/SoftAP 自适应）+ 浏览器/NTP 校时写入 `PCF8563T` + Web/SD 双途径 OTA**、可选原生 **USB-C U 盘导书（TinyUSB MSC）**、3 秒空闲自动断 SD 电源、低电保护、在线 VCOM 校准及内置硬件自检页。
+  - **无线、投屏遥控、OTA 与省电**：按需 **Wi-Fi 实时墨水屏投屏（`ESCR` PackBits RLE 零拷贝压缩 + 一键 PNG 截图）+ 手机虚拟按键遥控 + 方案 A 扫描配网（NVS+SD 双存）+ 网页传书/浏览器+NTP 校时写 `PCF8563T` + Web/SD 双途径 OTA**、可选原生 **USB-C U 盘导书（TinyUSB MSC）**、3 秒空闲自动断 SD 电源、低电保护、在线 VCOM 校准及内置硬件自检页。
 
 ### 项目关键文档与源码索引
 

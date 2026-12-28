@@ -24,6 +24,7 @@
 #include "reader_txt.h"
 #include "reader_types.h"
 #include "reader_ui.h"
+#include "reader_wifi.h"
 
 static const char* TAG = "reader_main";
 
@@ -71,9 +72,10 @@ void app_main(void) {
     // 6. Initialize UI views (auto-resumes last book if waking from Deep Sleep)
     ESP_ERROR_CHECK(reader_ui_init());
 
-    // 7. Create central event queue & start interrupt-driven Plan C input task
+    // 7. Create central event queue, bind Web Remote injection, & start Plan C input task
     QueueHandle_t evt_q = xQueueCreate(16, sizeof(reader_event_t));
     ESP_ERROR_CHECK(evt_q != NULL ? ESP_OK : ESP_ERR_NO_MEM);
+    reader_wifi_set_event_queue(evt_q);
     ESP_ERROR_CHECK(reader_input_start(evt_q));
 
     // 8. Main event loop (blocks with 1s tick for battery/SD-idle/auto-sleep polling)

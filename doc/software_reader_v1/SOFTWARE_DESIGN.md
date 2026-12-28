@@ -1,4 +1,4 @@
-# EPDiy-Reader V1 软件系统架构设计规格书（Rev 1.2）
+# EPDiy-Reader V1 软件系统架构设计规格书（Rev 1.3）
 
 > **配套硬件基准**：[HARDWARE_DESIGN.md](../hardware_reader_v1/HARDWARE_DESIGN.md) / [schematic.html](../hardware_reader_v1/schematic.html)（Rev 1.1）
 > **板级驱动实现**：[reader_v1_board.h](../../src/reader_v1_board.h) / [epd_board_reader_v1.c](../../src/board/epd_board_reader_v1.c)
@@ -248,10 +248,11 @@ stateDiagram-v2
    - ZIP 解析器仅依赖 ESP32-S3 ROM 内置 `rom/miniz.h`（`tinfl_decompress_mem_to_mem`）处理 STORE/DEFLATE，零第三方库依赖。
    - 首次打开 `.epub` 时按 `META-INF/container.xml → content.opf (manifest + spine)` 顺序逐章解压 XHTML，去除标签、还原 HTML 实体（`&nbsp;/&amp;/&lt;/&gt;/&quot;/&#xXXXX;`）并保留章节标题与段落换行，流式写入 `/sdcard/.reader/idx/<hash16>.utxt`（首行嵌入校验头记录源 EPUB 大小）。
    - 随后直接交由 `reader_txt` 引擎渲染：天然复用了 CJK 避头尾排版、`.idx` 分页缓存、章节 TOC、16 本书进度记忆、Deep Sleep 现场恢复以及 256KB 滑动窗口省电机制，二次打开 10MB EPUB `< 50 ms`。
-2. **按需 Wi-Fi 网页工具（`reader_wifi`）**
-   - 平时不初始化 Wi-Fi 射频（零待机功耗）；仅在设置菜单进入 `Wi-Fi Transfer` 视图后启动，按 `BACK` 退出时完整 `esp_wifi_stop() + esp_wifi_deinit()`。
-   - 若存在 `/sdcard/.reader/wifi.conf`（`ssid=...` / `pass=...`），优先 STA 联网并在拿到 IP 后自动启动 SNTP 校时写入 `U7 PCF8563T`；若未配置或连接超时（12s），自动切 SoftAP（`EPDiy-Reader-V1` / `12345678` / `http://192.168.4.1/`）。
-   - 内置 HTTP 接口：`GET /`（响应式传书/校时/OTA 网页）、`POST /api/upload?name=<filename>`（自动将 `.rbf` 存至 `fonts/`、`gbk2uni.bin` 存至 `.reader/`、电子书存至根目录）、`POST /api/time?ts=<unix_sec>&tz=<tz_min>`（离线 SoftAP 下也能用手机/电脑浏览器一键校准 `PCF8563T`）、`POST /api/ota`（网页直刷固件至非活动 OTA 分区）、`GET /api/books` / `POST /api/delete?name=<filename>`。
+2. **按需 Wi-Fi 网页工具、方案 A 配网与实时投屏遥控（`reader_wifi` + `reader_display`）**
+   - 平时不初始化 Wi-Fi 射频（零待机功耗）；进入 `Wi-Fi Transfer & Mirror` 后优先读 `/sdcard/.reader/wifi.conf` 或 NVS 备份凭据连 STA（支持无 SD 卡配网）并自动 SNTP 校时写入 `U7 PCF8563T`；未配置或连接超时自动切 **`WIFI_MODE_APSTA`**（热点 `EPDiy-Reader-V1` / `12345678` / `http://192.168.4.1/`，同时保留 STA 扫描能力）。
+   - **后台常驻投屏模式**：在 Wi-Fi 信息页按 `OK` 可保持 Wi-Fi 与实时投屏运行并进入书架/阅读/设置/自检全界面（顶栏显示 `[Wi-Fi]`）；按 `BACK` 完整停机并反初始化 Wi-Fi 恢复超低功耗。
+   - **实时投屏协议（`ESCR` PackBits RLE 4bpp）**：`GET /api/screen/seq` 返回帧序号/电量/屏温；仅当序号变化时手机拉取 `GET /api/screen`（16 字节头 + 4bpp `front_fb` PackBits 压缩流，776KB 典型压缩至 15~45KB，零额外 PSRAM 拷贝），手机 HTML5 `<canvas>` 还原 `1072×1448` 16 灰阶真机画面并支持一键导出 PNG 截图。
+   - **手机遥控与方案 A 配网接口**：`POST /api/key?act=...&press=...` 直接向中央 `evt_q` 注入逻辑按键（无屏/无物理按键亦可完整远程操控）；`GET /api/wifi/scan` 返回附近 Wi-Fi 列表；`POST /api/wifi/config` 保存家庭 Wi-Fi 至 NVS + `/sdcard/.reader/wifi.conf` 并自动重连；保留 `POST /api/upload`、`POST /api/time`、`POST /api/ota`、`GET /api/books`、`POST /api/delete`。
 3. **原生 USB-C U 盘模式（`reader_usb_msc`）**
    - 通过 `Kconfig.projbuild` 提供 `CONFIG_READER_ENABLE_USB_MSC` 编译开关（默认关闭以保留 USB-Serial/JTAG 调试日志；启用后通过 `reader_storage_borrow_sdmmc_card()` 独占裸 SDMMC 卡句柄交由 `esp_tinyusb` MSC 挂载为电脑 U 盘，退出时归还并重扫书架）。
 

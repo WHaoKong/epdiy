@@ -273,3 +273,64 @@ esp_err_t reader_config_flush_resume_to_nvs(void) {
     nvs_close(h);
     return err;
 }
+
+typedef struct {
+    char ssid[36];
+    char pass[64];
+} nvs_wifi_cred_t;
+
+esp_err_t reader_config_save_wifi(const char* ssid, const char* pass) {
+    if (!g_nvs_ready || ssid == NULL || ssid[0] == '\0') {
+        return ESP_ERR_INVALID_ARG;
+    }
+    nvs_wifi_cred_t cred;
+    memset(&cred, 0, sizeof(cred));
+    snprintf(cred.ssid, sizeof(cred.ssid), "%.35s", ssid);
+    if (pass != NULL) {
+        snprintf(cred.pass, sizeof(cred.pass), "%.63s", pass);
+    }
+
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NVS_NS, NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    err = nvs_set_blob(h, "wifi_cred", &cred, sizeof(cred));
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+    return err;
+}
+
+bool reader_config_load_wifi(char* ssid_out, size_t ssid_len, char* pass_out, size_t pass_len) {
+    if (ssid_out == NULL || ssid_len == 0) {
+        return false;
+    }
+    ssid_out[0] = '\0';
+    if (pass_out != NULL && pass_len > 0) {
+        pass_out[0] = '\0';
+    }
+    if (!g_nvs_ready) {
+        return false;
+    }
+
+    nvs_handle_t h;
+    if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) {
+        return false;
+    }
+    nvs_wifi_cred_t cred;
+    size_t sz = sizeof(cred);
+    bool ok
+        = (nvs_get_blob(h, "wifi_cred", &cred, &sz) == ESP_OK && sz == sizeof(cred)
+           && cred.ssid[0] != '\0');
+    nvs_close(h);
+
+    if (ok) {
+        snprintf(ssid_out, ssid_len, "%s", cred.ssid);
+        if (pass_out != NULL && pass_len > 0) {
+            snprintf(pass_out, pass_len, "%s", cred.pass);
+        }
+    }
+    return ok;
+}

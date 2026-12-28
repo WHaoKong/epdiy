@@ -243,7 +243,7 @@ const BOM = [
   { ref:"Q1, Q2", val:"AO3401A (P-MOS)", pkg:"SOT-23", qty:2, sheet:"Sheet 1/4", status:"new", note:"Q1: 电池/USB 电源路径切换；Q2: TF 卡 3.3V_SD 休眠断电开关" },
   { ref:"L1", val:"4.7µH (Isat≥1.5A)", pkg:"SMD 4×4", qty:1, sheet:"Sheet 3", status:"v7", note:"TPS651851 负压反相 Buck-Boost 电感 (VN_SW→GND)" },
   { ref:"L2", val:"2.2µH (Isat≥2.0A)", pkg:"SMD 4×4", qty:1, sheet:"Sheet 3", status:"v7", note:"TPS651851 正压 Boost 电感 (VIN→VB_SW)" },
-  { ref:"D1~D7", val:"MBR0540 (40V/0.5A)", pkg:"SOD-123", qty:7, sheet:"Sheet 1/3", status:"v7", note:"D1~D6: TPS651851 整流/电荷泵；D7: VBUS→VIN 电源路径" },
+  { ref:"D1~D7", val:"MBR0540 (40V/0.5A)", pkg:"SOD-123", qty:7, sheet:"Sheet 1/3", status:"v7", note:"D1~D6: TPS651851 整流/电荷泵；D7: VBUS→VIN 电源路径（备用说明：无电池纯 USB 同时开 Wi-Fi+刷屏时 D7 可选换 1A 的 B5819W/SS14）" },
   { ref:"D10", val:"1N5817 / SS14", pkg:"SOD-123/SMA", qty:1, sheet:"Sheet 1", status:"v7", note:"VBUS→TP4056 防倒灌降压肖特基" },
   { ref:"D_CHRG, D_STDBY", val:"RB521S-30", pkg:"SOD-523", qty:2, sheet:"Sheet 1", status:"new", note:"隔离 TP4056 ~CHRG/~STDBY 给 U13 读状态，防 5V 倒灌" },
   { ref:"LED1", val:"红/绿双色共阳 LED", pkg:"0603-3P/4P", qty:1, sheet:"Sheet 1", status:"mod", note:"硬件状态灯：充电红/充满绿，电池待机 0µA 漏电" },

@@ -48,6 +48,32 @@ void reader_disp_draw_thick_rect(EpdRect rect, int thickness, uint8_t color);
 void reader_disp_draw_battery(int x, int y, int w, int h, int pct, bool charging);
 void reader_disp_draw_progress_bar(int x, int y, int w, int h, int pct);
 
+/* ============================================================================
+ * Live Screen Mirroring Support (Zero-Copy PackBits RLE Stream over 4bpp FB)
+ * ============================================================================ */
+
+typedef struct __attribute__((packed)) {
+    char magic[4];      // "ESCR"
+    uint16_t width;     // Native epd_width() (1448)
+    uint16_t height;    // Native epd_height() (1072)
+    uint8_t rotation;   // epd_get_rotation() (0..3)
+    uint8_t encoding;   // 1 = PackBits byte-RLE over 4bpp front_fb
+    uint16_t reserved;  // 0
+    uint32_t seq;       // Monotonic completed frame sequence number
+} reader_screen_hdr_t;
+
+typedef esp_err_t (*reader_disp_chunk_cb_t)(const uint8_t* data, size_t len, void* ctx);
+
+/** Recursive mutex protecting front_fb against torn snapshots during HTTP mirroring. */
+void reader_disp_lock(void);
+void reader_disp_unlock(void);
+
+/** Monotonic counter incremented each time a new screen frame is flushed. */
+uint32_t reader_disp_frame_seq(void);
+
+/** Stream 16-byte ESCR header + PackBits RLE compressed 4bpp front_fb via chunk callback. */
+esp_err_t reader_disp_stream_rle(reader_disp_chunk_cb_t cb, void* ctx);
+
 #ifdef __cplusplus
 }
 #endif

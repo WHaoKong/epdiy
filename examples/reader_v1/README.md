@@ -14,9 +14,9 @@
 - **3×3 封面九宫格书架 & 多级子目录**：
   - 自动提取 EPUB 封面、CBZ 首图、TXT/MD 同名旁挂图（`.jpg/.png`），缓存为 240×320 4bpp 缩略图 `/sdcard/.reader/covers/<hash>.cov`（无图自动绘制仿纸书排版封面）；
   - 支持 `3×3 封面九宫格` 与 `12 行列表` 一键切换，支持多级子文件夹浏览与自动同步（开机、插拔卡、Wi-Fi/USB 退出）。
-- **按需 Wi-Fi 网页传书 + 校时写 RTC + Web/SD 双途径 OTA**：
-  - 平时关闭 Wi-Fi 零功耗；菜单进入 `Wi-Fi Book Transfer` 后优先按 `/sdcard/.reader/wifi.conf`（`ssid=xxx` / `pass=xxx`）连家庭路由并自动 NTP 同步写入 `PCF8563T`，无配置时自动开启热点 `EPDiy-Reader-V1`（`12345678` / `http://192.168.4.1/`）；
-  - 手机/电脑打开网页即可上传 `.txt/.epub/.rbf/gbk2uni.bin`、**离线一键同步浏览器时钟到 `PCF8563T` RTC**、删除书目或在线刷写 OTA 固件；亦支持将 `firmware.bin` 放入 `/sdcard/.reader/` 在菜单离线升级。
+- **方案 A 手机配网 + SoftAP 实时墨水屏投屏 / 遥控 / 截图 + Web/SD 双途径 OTA**：
+  - 平时关闭 Wi-Fi 零功耗；菜单开启 `Wi-Fi Live Mirror / Plan-A Setup` 后同时启用 `APSTA` 模式（热点 `EPDiy-Reader-V1` / `12345678` / `http://192.168.4.1/` + 自动尝试连接已保存路由并 NTP 同步写入 `PCF8563T`）；
+  - 手机浏览器打开页面即可：**实时镜像 1072×1448 16 灰阶真机画面**（`ESCR` PackBits RLE 零拷贝推流，支持一键保存 PNG 截图）、**虚拟遥控器反向操作阅读器**（在 Wi-Fi 页按 `OK` 即可后台保持投屏并自由浏览书架/看书/调设置，甚至无屏无物理键也能调试）、**扫描附近 Wi-Fi 一键保存家庭路由器密码（NVS + SD 双存，无 SD 卡也能配网）**、上传 `.txt/.md/.epub/.cbz/.rbf/gbk2uni.bin`、浏览器离线校时与在线 OTA。
 - **原生 USB-C U 盘导书（可选 Kconfig 开关）**：
   - `menuconfig -> EPDiy-Reader V1 Configuration -> Enable Native USB-C Mass Storage`（需引入 `espressif/esp_tinyusb`），通过 `reader_storage_borrow_sdmmc_card()` 独占裸 SDMMC 挂载为电脑 U 盘，退出自动归还并重扫书架。
 - **`RBF1` 4-bit 16 灰阶抗锯齿中文字库引擎**：

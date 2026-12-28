@@ -189,11 +189,12 @@ static void draw_top_status_bar(const char* left_title) {
     char clk[16];
     format_clock(clk, sizeof(clk));
 
-    char right_str[48];
+    char right_str[64];
     snprintf(
         right_str,
         sizeof(right_str),
-        "%s  %d%%%s",
+        "%s%s  %d%%%s",
+        reader_wifi_is_active() ? "[WiFi] " : "",
         clk,
         bat_pct,
         (chrg == READER_CHARGE_CHARGING) ? "+" : (chrg == READER_CHARGE_FULL ? "*" : "")
@@ -213,6 +214,7 @@ static void draw_top_status_bar(const char* left_title) {
 }
 
 static void show_notice_banner(const char* title, const char* subtitle) {
+    reader_disp_lock();
     reader_disp_clear_fb();
     uint8_t* fb = reader_disp_fb();
     int W = reader_disp_width();
@@ -228,6 +230,7 @@ static void show_notice_banner(const char* title, const char* subtitle) {
     }
     reader_font_end_frame();
     reader_disp_flush(false);
+    reader_disp_unlock();
 }
 
 static int calc_book_progress_pct(const reader_book_info_t* b, bool* out_has_prog) {
@@ -692,7 +695,13 @@ static void format_menu_row(menu_item_t item, char* out, size_t len) {
             snprintf(out, len, "Rescan MicroSD Books & Fonts");
             break;
         case MENU_WIFI_XFER:
-            snprintf(out, len, "Wi-Fi Book Transfer / Clock Sync / Web OTA");
+            snprintf(
+                out,
+                len,
+                "%s",
+                reader_wifi_is_active() ? "Wi-Fi Mirror & Setup (ACTIVE - Info / Stop)"
+                                        : "Wi-Fi Live Mirror / Plan-A Setup / Transfer"
+            );
             break;
         case MENU_USB_MSC:
             snprintf(
@@ -783,48 +792,66 @@ static void render_wifi_view(bool force_full) {
     int W = reader_disp_width();
     int H = reader_disp_height();
 
-    draw_top_status_bar("Wi-Fi Transfer / Clock Sync / OTA");
+    draw_top_status_bar("Wi-Fi Live Mirror / Plan-A Setup / Transfer");
     reader_font_begin_frame();
 
     reader_wifi_status_t st;
     reader_wifi_get_status(&st);
 
-    EpdRect card = { .x = 40, .y = 110, .width = W - 80, .height = 680 };
+    EpdRect card = { .x = 40, .y = 110, .width = W - 80, .height = 760 };
     reader_disp_draw_thick_rect(card, 2, 0x00);
 
-    char lines[8][128];
+    char lines[9][128];
     snprintf(
-        lines[0], sizeof(lines[0]), "Mode: %s", st.is_sta ? "Router STA (LAN)" : "Direct SoftAP"
+        lines[0],
+        sizeof(lines[0]),
+        "1. Direct SoftAP:  %s   (Pass: %s)",
+        st.ap_ssid,
+        st.ap_pass[0] ? st.ap_pass : "Open"
     );
-    snprintf(lines[1], sizeof(lines[1]), "Wi-Fi SSID: %s", st.ssid);
+    snprintf(lines[1], sizeof(lines[1]), "   Phone Portal:  http://%s/", st.ap_ip);
     snprintf(
         lines[2],
         sizeof(lines[2]),
-        "Password: %s",
-        st.is_sta ? "(from /sdcard/.reader/wifi.conf)" : (st.pass[0] ? st.pass : "(Open)")
+        "2. Router STA:  %s",
+        st.sta_connected ? st.sta_ssid : "(Not set - scan & setup in phone browser)"
     );
-    snprintf(lines[3], sizeof(lines[3]), "Open in Browser:  http://%s/", st.ip_str);
-    snprintf(lines[4], sizeof(lines[4]), "Uploaded Files: %d", st.upload_count);
+    snprintf(
+        lines[3],
+        sizeof(lines[3]),
+        "   LAN Portal:  %s%s%s",
+        st.sta_connected ? "http://" : "-",
+        st.sta_connected ? st.sta_ip : "",
+        st.sta_connected ? "/" : ""
+    );
+    snprintf(
+        lines[4],
+        sizeof(lines[4]),
+        "3. PCF8563T RTC:  %s",
+        st.ntp_synced ? "Synced OK" : "Use Browser 'Sync Clock' or STA NTP"
+    );
     snprintf(
         lines[5],
         sizeof(lines[5]),
-        "PCF8563T RTC Sync: %s",
-        st.ntp_synced ? "Synced OK" : "Use Browser 'Sync Clock' or STA NTP"
+        "4. Uploads: %d   |   Status: %.45s",
+        st.upload_count,
+        st.last_action
     );
-    snprintf(lines[6], sizeof(lines[6]), "Status: %s", st.last_action);
     snprintf(
-        lines[7],
-        sizeof(lines[7]),
-        "Supports: .txt / .md / .epub / .cbz / .rbf / gbk2uni.bin / OTA .bin"
+        lines[6], sizeof(lines[6]), "Phone Browser Features: Live Screen Mirror + Virtual Remote"
     );
+    snprintf(
+        lines[7], sizeof(lines[7]), "   + PNG Screenshot + Plan-A Wi-Fi Scan + Books + Web OTA"
+    );
+    snprintf(lines[8], sizeof(lines[8]), "Tip: Press OK to browse books WITH Live Mirror active!");
 
-    for (int i = 0; i < 8; i++) {
-        reader_font_draw_utf8(lines[i], 70, 185 + i * 76, W - 70, 0x00, 0xFF, fb);
+    for (int i = 0; i < 9; i++) {
+        reader_font_draw_utf8(lines[i], 68, 178 + i * 74, W - 68, 0x00, 0xFF, fb);
     }
 
     epd_draw_hline(24, H - 72, W - 48, 0x00, fb);
     reader_font_draw_utf8(
-        "OK: Refresh Status   |   BACK: Stop Wi-Fi & Rescan Bookshelf",
+        "OK: Keep Wi-Fi Mirror & Browse   |   BACK: Stop Wi-Fi Radio",
         32,
         H - 28,
         W - 32,
@@ -999,6 +1026,7 @@ static void render_diag(bool force_full) {
 }
 
 static void render_current_view(bool force_full) {
+    reader_disp_lock();
     switch (g_view) {
         case RVIEW_READER:
             render_reader(force_full);
@@ -1025,6 +1053,7 @@ static void render_current_view(bool force_full) {
             render_bookshelf(force_full);
             break;
     }
+    reader_disp_unlock();
 }
 
 /* ============================================================================
@@ -1248,16 +1277,18 @@ static void apply_menu_action(int delta) {
             return;
         case MENU_WIFI_XFER:
             save_active_book_state();
-            show_notice_banner(
-                "Starting Wi-Fi Transfer...", "Checking wifi.conf or starting SoftAP"
-            );
-            if (reader_wifi_start() == ESP_OK) {
-                g_view = RVIEW_WIFI;
-                render_wifi_view(false);
-            } else {
-                snprintf(g_toast, sizeof(g_toast), "Failed to start Wi-Fi");
-                render_menu(false);
+            if (!reader_wifi_is_active()) {
+                show_notice_banner(
+                    "Starting Wi-Fi Mirror & Portal...", "AP: EPDiy-Reader-V1 (192.168.4.1)"
+                );
+                if (reader_wifi_start() != ESP_OK) {
+                    snprintf(g_toast, sizeof(g_toast), "Failed to start Wi-Fi");
+                    render_menu(false);
+                    return;
+                }
             }
+            g_view = RVIEW_WIFI;
+            render_current_view(false);
             return;
         case MENU_USB_MSC: {
             close_active_book();
@@ -1556,6 +1587,7 @@ esp_err_t reader_ui_init(void) {
 }
 
 void reader_ui_show_sleep_screen(const char* reason) {
+    reader_disp_lock();
     reader_disp_clear_fb();
     uint8_t* fb = reader_disp_fb();
     int W = reader_disp_width();
@@ -1615,6 +1647,7 @@ void reader_ui_show_sleep_screen(const char* reason) {
     reader_font_end_frame();
 
     reader_disp_flush(true);
+    reader_disp_unlock();
 }
 
 void reader_ui_handle_event(const reader_event_t* ev) {
@@ -1622,11 +1655,12 @@ void reader_ui_handle_event(const reader_event_t* ev) {
         return;
     }
 
-    bool transfer_busy = (g_view == RVIEW_WIFI || g_view == RVIEW_USB);
+    bool wifi_on = reader_wifi_is_active();
+    bool transfer_busy = (g_view == RVIEW_WIFI || g_view == RVIEW_USB || wifi_on);
 
     switch (ev->type) {
         case REVT_IDLE_SD_OFF:
-            if (transfer_busy) {
+            if (g_view == RVIEW_USB) {
                 break;
             }
             save_active_book_state();
@@ -1643,7 +1677,7 @@ void reader_ui_handle_event(const reader_event_t* ev) {
             break;
 
         case REVT_BATTERY_LOW:
-            if (g_view == RVIEW_WIFI) {
+            if (wifi_on) {
                 reader_wifi_stop();
             }
             if (g_view == RVIEW_USB) {
@@ -1686,7 +1720,14 @@ void reader_ui_handle_event(const reader_event_t* ev) {
             reader_key_press_t press = ev->data.key.press;
 
             if (g_view == RVIEW_WIFI) {
-                if (act == RKEY_BACK || act == RKEY_MENU || act == RKEY_PWR) {
+                if (act == RKEY_OK) {
+                    // Keep Wi-Fi + Live Screen Mirroring running in background while browsing!
+                    reader_font_load(reader_config_get()->font_size);
+                    rescan_bookshelf();
+                    snprintf(g_toast, sizeof(g_toast), "Wi-Fi Live Mirror active in background");
+                    g_view = RVIEW_BOOKSHELF;
+                    render_current_view(false);
+                } else if (act == RKEY_BACK || act == RKEY_PWR) {
                     reader_wifi_stop();
                     reader_font_load(reader_config_get()->font_size);
                     rescan_bookshelf();
@@ -1697,9 +1738,9 @@ void reader_ui_handle_event(const reader_event_t* ev) {
                     }
                     snprintf(g_toast, sizeof(g_toast), "Wi-Fi stopped (%d items)", g_book_count);
                     g_view = RVIEW_BOOKSHELF;
-                    render_bookshelf(false);
-                } else if (act == RKEY_OK) {
-                    render_wifi_view(false);
+                    render_current_view(false);
+                } else if (act == RKEY_MENU || act == RKEY_UP || act == RKEY_DOWN) {
+                    render_current_view(false);
                 }
                 break;
             }
@@ -1740,6 +1781,9 @@ void reader_ui_handle_event(const reader_event_t* ev) {
             }
 
             if (act == RKEY_PWR) {
+                if (wifi_on) {
+                    reader_wifi_stop();
+                }
                 save_active_book_state();
                 reader_ui_show_sleep_screen("Sleeping... Press PWR to resume");
                 reader_power_enter_deep_sleep(false);
