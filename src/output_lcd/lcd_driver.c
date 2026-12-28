@@ -388,8 +388,10 @@ static esp_err_t init_bus_gpio() {
  * Reset bus GPIO pin functions.
  */
 static void deinit_bus_gpio() {
-    for (size_t i = (16 - lcd.config.bus_width); i < 16; i++) {
-        gpio_reset_pin(lcd.config.bus.data[i]);
+    for (size_t i = 0; i < lcd.config.bus_width; i++) {
+        if (lcd.config.bus.data[i] != GPIO_NUM_NC) {
+            gpio_reset_pin(lcd.config.bus.data[i]);
+        }
     }
 
     gpio_reset_pin(lcd.config.bus.leh);

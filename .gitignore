@@ -28,3 +28,5 @@ examples/private_*/
 *.code-workspace
 # MAC
 .DS_Store
+# Local hardware reference repo (not tracked in this repo)
+epdiy-hardware/

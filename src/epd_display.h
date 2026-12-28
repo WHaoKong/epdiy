@@ -37,6 +37,8 @@ typedef struct {
 
 extern const EpdDisplay_t ED060SCT;
 extern const EpdDisplay_t ED060XC3;
+extern const EpdDisplay_t ED060KC1;
+extern const EpdDisplay_t ED060KD1;
 extern const EpdDisplay_t ED097OC4;
 extern const EpdDisplay_t ED097TC2;
 extern const EpdDisplay_t ED133UT2;

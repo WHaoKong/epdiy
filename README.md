@@ -1,6 +1,48 @@
 [![Documentation Status](https://readthedocs.org/projects/epdiy/badge/?version=latest)](https://epdiy.readthedocs.io/en/latest/?badge=latest) [![Matrix](https://img.shields.io/matrix/epdiy-general:matrix.vroland.de?label=Matrix%20Chat)](https://matrix.to/#/!GUXWriqsBKkWyXzsBK:matrix.vroland.de?via=matrix.vroland.de) [![JoinSlack](https://img.shields.io/badge/Join%20us-on%20Slack-blueviolet.svg)](https://join.slack.com/t/epdiy/shared_invite/zt-189eo7328-bs94cfB~eXPbLYAD1rKQcg)
 
-EPDiy E-Paper Driver
+# EPDiy-Reader V1（6.0" 300 PPI 电子纸阅读器定制分支）
+
+本仓库基于开源 [EPDiy](https://github.com/vroland/epdiy) 驱动项目深度改造，面向 **6.0 英寸 300 PPI（`1072×1448`）34-pin 墨水屏（`ED060KC1` / `ED060KD1`）** 打造了一套软硬件全闭环的独立电子纸阅读器方案。
+
+### 核心特性一览
+
+- **定制硬件（Rev 1.1，基于 EPDiy V7 裁剪优化）**：
+  - **主控**：`ESP32-S3-WROOM-1-N16R8`（16 MB Flash + 8 MB Octal PSRAM，`GPIO35~37` 严格悬空）。
+  - **极简单屏口**：仅保留 34-pin 8-bit `U10 (THD0515-34CL-SN)`，取消前光排线与 `CH340C`，原生 USB-C（`GPIO19/20`）直连。
+  - **低功耗存储与外设**：MicroSD 4-bit SDMMC（`GPIO9~14`）+ `Q2 AO3401A` PMOS 休眠彻底断电；共享 400kHz I2C 挂载 `TPS651851@0x68`、`PCF8563T@0x51` 与双 `PCA9535PW@0x20/0x21`。
+  - **人机与调试**：方案 C 可选焊按键（5 键 / 6 键 / 8~10 键兼容）、2 颗 LED（硬件双色充电灯 + `GPIO46` 软件灯）、2×6 调试/扩展双排针（8 路常用信号 + 4 路电源地）。
+- **完整阅读器固件（`ESP-IDF v5.4.5` 实测编译通过，镜像 ~1.35 MB）**：
+  - **板级驱动**：[epd_board_reader_v1](src/board/epd_board_reader_v1.c) + [reader_v1_board.h](src/reader_v1_board.h)，同时修复原版 8-bit `lcd_driver.c` 反初始化越界 Bug，新增 `ED060KC1` / `ED060KD1` 屏定义。
+  - **多格式阅读**：支持 **TXT**（UTF-8 / GBK / UTF-16 自动识别、CJK 标点避头尾、`.idx` 分页缓存与目录）、**Markdown (`.md`)**、**EPUB**（零依赖 ROM `miniz` 流式解包缓存与封面提取）、**CBZ 漫画 & JPG/PNG/BMP 单图**（ROM `tjpgd` + `tinfl` 解码 + 16 灰阶 Floyd-Steinberg 抖动 + 自然序号排序）。
+  - **中文字库 & 书架**：`RBF1` 4-bit 抗锯齿中文字库引擎（PSRAM LRU 缓存，无字库自动回退内置英文）、**3×3 封面九宫格 / 列表双模式书架**（`240×320` 4bpp `.cov` 缩略图缓存）、多级子目录浏览与自动同步。
+  - **无线、OTA 与省电**：按需 **Wi-Fi 网页传书（STA/SoftAP 自适应）+ 浏览器/NTP 校时写入 `PCF8563T` + Web/SD 双途径 OTA**、可选原生 **USB-C U 盘导书（TinyUSB MSC）**、3 秒空闲自动断 SD 电源、低电保护、在线 VCOM 校准及内置硬件自检页。
+
+### 项目关键文档与源码索引
+
+| 模块 | 文件路径 | 说明 |
+| :--- | :--- | :--- |
+| **硬件设计规格书** | [doc/hardware_reader_v1/HARDWARE_DESIGN.md](doc/hardware_reader_v1/HARDWARE_DESIGN.md) | 相对 V7 删改增清单、GPIO/I2C 全表、BOM 与 2 层 / 4 层板分析 |
+| **交互式器件级原理图** | [doc/hardware_reader_v1/schematic.html](doc/hardware_reader_v1/schematic.html) | 6 页完整 R/C/L/D/Q/IC 原理图、106 器件 BOM 与 GPT 网表导出（下载或开启 GitHub Pages 浏览） |
+| **外观与 PCB 布局预览** | [doc/hardware_reader_v1/layout_preview.html](doc/hardware_reader_v1/layout_preview.html) | 正面方案 C 按键交互模拟器、背面 L 型板堆叠与最小点亮板分区 |
+| **软件系统架构书** | [doc/software_reader_v1/SOFTWARE_DESIGN.md](doc/software_reader_v1/SOFTWARE_DESIGN.md) | 16MB OTA 分区、8MB PSRAM 预算、`RBF1`/`RIDX`/`RCOV` 协议与低功耗状态机 |
+| **板级 HAL 驱动** | [src/reader_v1_board.h](src/reader_v1_board.h) / [src/board/epd_board_reader_v1.c](src/board/epd_board_reader_v1.c) | `epd_board_reader_v1` 与 U13 / RTC / ADC / LED2 / Deep Sleep 驱动 |
+| **阅读器完整应用工程** | [examples/reader_v1/](examples/reader_v1/) | 完整固件源码、16MB `partitions.csv` 与 `README.md` |
+| **PC 端字库与转书工具** | [gen_reader_assets.py](examples/reader_v1/tools/gen_reader_assets.py) / [pdf_to_cbz.py](examples/reader_v1/tools/pdf_to_cbz.py) | 生成 `RBF1` 中文字库 + `gbk2uni.bin`；PDF 自动切白边转 `1072×1448` CBZ |
+
+### 快速编译与烧录（ESP-IDF v5.4.x）
+
+```bash
+cd examples/reader_v1
+idf.py set-target esp32s3
+idf.py build
+idf.py flash monitor
+```
+
+> 详细使用指南（中文字库生成、VCOM 在线校准、Wi-Fi 传书与原生 USB-C 烧录说明）请查看 [examples/reader_v1/README.md](examples/reader_v1/README.md)。
+
+---
+
+EPDiy E-Paper Driver (Upstream Documentation)
 =======================================
 
 EPDiy is a driver board which talks to affordable E-Paper (or E-Ink) screens, which are usually sold as replacement screens for E-Book readers. Why are they interesting?
@@ -89,8 +131,8 @@ Displays
 | ED060XD6 | 6"  | 758 x 1024<br>212 PPI | yes (should work as ED060XC3) | THD0515-34CL-SN | 34 | v5 |
 | ED060XH2 | 6"  | 758 x 1024<br>212 PPI | yes (should work as ED060XC3) | THD0515-34CL-SN | 34 | v5 |
 | ED060XC9 | 6"  | 758 x 1024<br>212 PPI | yes (should work as ED060XC3) | THD0515-34CL-SN | 34 | v5 |
-| ED060KD1 | 6"  | 1072 x 1448<br>300 PPI | yes (should work as ED060XC3) | THD0515-34CL-SN | 34 | v5 |
-| ED060KC1 | 6"  | 1072 x 1448<br>300 PPI | yes (should work as ED060XC3) | THD0515-34CL-SN | 34 | v5 |
+| ED060KD1 | 6"  | 1072 x 1448<br>300 PPI | yes (`ED060KD1` + `epd_board_reader_v1`) | THD0515-34CL-SN | 34 | v5 / Reader V1 | Dedicated 8-bit support in `displays.c` |
+| ED060KC1 | 6"  | 1072 x 1448<br>300 PPI | yes (`ED060KC1` + `epd_board_reader_v1`) | THD0515-34CL-SN | 34 | v5 / Reader V1 | Dedicated 8-bit support in `displays.c` |
 | ED060SCF | 6" | 600 x 800<br>167 PPI | yes, tested | THD0515-34CL-SN | 34 | v5 | Different flex cable shape
 | ED060SCN | 6" | 600 x 800<br>167 PPI | yes (should work as ED060XC3) | THD0515-34CL-SN | 34 | v5 | Different flex cable shape
 | ED060SCP | 6" | 600 x 800<br>167 PPI | yes (should work as ED060XC3) | THD0515-34CL-SN | 34 | v5 | Different flex cable shape

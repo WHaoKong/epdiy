@@ -1,0 +1,26 @@
+menu "EPDiy-Reader V1 Configuration"
+
+config READER_WIFI_AP_SSID
+    string "Fallback SoftAP SSID for Wi-Fi Book Transfer"
+    default "EPDiy-Reader-V1"
+
+config READER_WIFI_AP_PASS
+    string "Fallback SoftAP Password (min 8 chars, empty = open)"
+    default "12345678"
+
+config READER_NTP_TZ_OFFSET_HOURS
+    int "NTP Local Timezone Offset from UTC (hours)"
+    range -12 14
+    default 8
+    help
+        Used when syncing STA NTP time into the U7 PCF8563T RTC (e.g. 8 for UTC+8 Beijing).
+
+config READER_ENABLE_USB_MSC
+    bool "Enable Native USB-C Mass Storage (U-Disk) Mode (requires espressif/esp_tinyusb)"
+    default n
+    help
+        Exposes the MicroSD card as a USB flash drive over ESP32-S3 native USB-C (GPIO19/20).
+        Before enabling, add `espressif/esp_tinyusb: "^1.4"` to main/idf_component.yml and
+        disable CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG if USB OTG conflicts.
+
+endmenu

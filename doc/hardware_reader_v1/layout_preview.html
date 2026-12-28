@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EPDiy-Reader V1 初步外观与 PCB 布局预览</title>
+<style>
+  :root {
+    --bg: #f3f5f8;
+    --panel: #ffffff;
+    --border: #d4dce6;
+    --text: #1a222d;
+    --muted: #5d6c80;
+    --accent: #1d6feb;
+    --accent-soft: #e8f1ff;
+    --pcb-green: #145338;
+    --pcb-edge: #2ec27e;
+    --pcb-silk: #e8f5ee;
+    --warn: #dc2626;
+    --warn-soft: rgba(220, 38, 38, 0.14);
+    --amber: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.16);
+    --cyan: #0891b2;
+    --cyan-soft: rgba(8, 145, 178, 0.16);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); }
+
+  .app { display: flex; flex-direction: column; height: 100vh; }
+  .header {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  .title { font-weight: 700; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+  .pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .tabs { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+  .tab {
+    padding: 6px 12px; font-size: 12.5px; font-weight: 600; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab:hover { border-color: var(--accent); color: var(--accent); }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .subbar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 8px 16px; background: #fafbfd; border-bottom: 1px solid var(--border); font-size: 12px;
+  }
+  .subbar label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+  .btn-sm {
+    padding: 4px 10px; font-size: 12px; border: 1px solid var(--border); border-radius: 6px;
+    background: #fff; color: var(--text); cursor: pointer;
+  }
+  .btn-sm.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .body { display: flex; flex: 1; min-height: 0; }
+  .stage {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    padding: 18px; overflow: auto; position: relative;
+    background-image: radial-gradient(#d5dde8 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  svg.scene { max-width: 100%; max-height: 100%; height: auto; filter: drop-shadow(0 14px 32px rgba(15, 23, 42, 0.14)); }
+
+  .side {
+    width: 340px; background: var(--panel); border-left: 1px solid var(--border);
+    padding: 14px 16px; overflow-y: auto; font-size: 12.5px; line-height: 1.6;
+  }
+  .side h3 { font-size: 13.5px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; }
+  .card {
+    background: #f8fafc; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 12px;
+  }
+  .card.warn { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+  .card.tip { background: var(--accent-soft); border-color: #93c5fd; }
+  .kv { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #e2e8f0; gap: 8px; font-size: 12px; }
+  .kv span:first-child { color: var(--muted); }
+  .kv span:last-child { font-family: ui-monospace, Consolas, monospace; font-weight: 600; text-align: right; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 11.5px; }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid rgba(0,0,0,0.2); }
+
+  .interactive-part { cursor: pointer; transition: opacity 0.15s, filter 0.15s; }
+  .interactive-part:hover { filter: brightness(1.12); }
+  .sim-btn { cursor: pointer; }
+  .sim-btn:hover rect, .sim-btn:hover circle { stroke: #1d6feb !important; stroke-width: 2.2 !important; }
+  .sim-btn:active { opacity: 0.78; }
+
+  @media (max-width: 860px) {
+    .body { flex-direction: column; }
+    .side { width: 100%; height: 240px; border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="title">
+      <span>📐 EPDiy-Reader V1 初步外观与 PCB 布局预览</span>
+      <span class="pill">6.0" ED060KC1/KD1</span>
+      <span class="pill">真实毫米等比</span>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-view="front">1. 正面外观 &amp; 按键模拟</button>
+      <button class="tab" data-view="stack">2. 整机背面堆叠 (L型一体板)</button>
+      <button class="tab" data-view="pcb_rect">3. PCB 首版验证板 (92×52mm)</button>
+    </div>
+  </div>
+
+  <div class="subbar" id="subbar"></div>
+
+  <div class="body">
+    <div class="stage" id="stage"></div>
+    <aside class="side" id="side"></aside>
+  </div>
+</div>
+
+<script>
+let currentView = "front";
+let btnTier = "8key"; // 8key | 6key | 5key
+let showZones = true;
+let showRoutes = true;
+let showDims = true;
+
+// Interactive E-Reader Screen Simulator state (for Front View)
+const PAGES = [
+  { title: "第一章 · 墨水屏的微胶囊世界", body: [
+    "ED060KC1 / ED060KD1 拥有 1072×1448",
+    "分辨率与 300 PPI 视网膜级细腻度，",
+    "文字边缘锐利如纸质印刷。",
+    "",
+    "本机采用 ESP32-S3 原生 USB-C 直连，",
+    "插上电脑即可作为 U 盘导入图书，",
+    "SDMMC 4-bit 满血读取毫秒级翻页。",
+    "",
+    "▶ 可直接点击右侧虚拟按键体验：",
+    "• UP/DOWN 翻页  • BACK 清残影全刷",
+    "• OK 状态栏     • MENU 呼出菜单",
+    "• LEFT/RIGHT 快跳 (可切 6 键隐藏)"
+  ]},
+  { title: "第二章 · 超低功耗待机架构", body: [
+    "双 PCA9535 分工极其明确：",
+    "• U2 (0x20) 保持原版 V7 屏控零改动",
+    "• U13 (0x21) 独立中断 GPIO47 接按键",
+    "",
+    "进入 Deep Sleep 前软件先关断 PMOS",
+    "彻底切断 TF 卡 3.3V_SD 供电，",
+    "硬件充电双色灯在电池态 0µA 漏电，",
+    "仅保留 GPIO21 电源键与 RTC 唤醒，",
+    "待机电流可压至 50µA 以下。"
+  ]},
+  { title: "第三章 · 按需空焊的模块化哲学", body: [
+    "PCB 预留方案 C 全部独立按键焊盘：",
+    "",
+    "1. 全焊 8 键：支持 PDF 平移/网格书架",
+    "2. 空焊 LEFT/RIGHT：秒变黄金 6 键",
+    "3. 再空焊 MENU：极简 5 键便携机",
+    "",
+    "可在上方切换按键焊接组合，实时查看",
+    "机身按键外观与操作手感！"
+  ]}
+];
+let simPage = 0;
+let simMenuOpen = false;
+let simStatusBar = true;
+let simSleeping = false;
+let simLastAction = "就绪 · 点击右侧按键模拟交互";
+
+const PCB_DETAILS = {
+  "U8": {
+    name: "U8 · ESP32-S3-WROOM-1-N16R8", size: "18.0 × 25.5 mm",
+    why: "放置于 PCB 左上/左边缘，板载 PCB 天线伸出板边 ≥ 5mm（或下方 4 层全挖空），彻底避开大面积锂电池金属箔屏蔽 WiFi/BLE 信号。",
+    tips: "GPIO9~14 朝向右下方直连 TF 卡槽；GPIO4~18 朝下/右直连 34-pin 屏座；GPIO35~37 严禁布线。"
+  },
+  "U10": {
+    name: "U10 · 34-pin 屏座 (THD0515-34CL-SN)", size: "22.5 × 5.2 mm",
+    why: "放置在 PCB 靠近屏幕底部排线出口的中心位置，让 ED060KC1/KD1 的 34-pin FPC 排线「直线翻折插入」，零斜拉、零应力损伤！",
+    tips: "D0~D7 与 XCL/XSTL/LEH/CKV 尽量短直 (<40mm)；C34~C38 高压滤波电容紧贴 1/2/21/33/34 脚摆放。"
+  },
+  "U3": {
+    name: "U3 · TPS651851RSLR 高压 PMIC 区", size: "QFN-48 (7×7 mm) + L1/L2/D1~D6",
+    why: "独立紧凑摆放在 PCB 右上或中右高压区，紧邻 U10 34-pin 座缩短高压线，同时远离 ESP32-S3 天线与模拟采样线。",
+    tips: "⚠️ 散热焊盘 Pin49 (EPAD) 必须接 VNEG_IN，严禁接 GND！L1(4.7µH) 与 L2(2.2µH) 环路面积最小化。"
+  },
+  "J_SD": {
+    name: "J_SD · MicroSD 4-bit 卡槽 + Q2 PMOS", size: "14.5 × 15.0 mm",
+    why: "紧贴板底边（与外壳开口齐平），同时紧邻 ESP32-S3 Pin17~22 (GPIO9~14)，SDMMC 6 线总长可压在 18mm 以内！",
+    tips: "Q2 (AO3401A) 与 5 颗 47kΩ 上拉电阻紧靠卡槽，上拉统一接 3.3V_SD；SD_CLK 串 22Ω 电阻并包地。"
+  },
+  "J1": {
+    name: "J1 · USB-C + U4 ESD + U11 TP4056 + Q1/U1", size: "底边电源入口区",
+    why: "USB-C 居中或偏左下布置在底边，U4 (USBLC6-2P6) 紧贴 Type-C D+/D- 焊盘，90Ω 差分线直奔 ESP32-S3 Pin13/14。",
+    tips: "TP4056 底部散热焊盘多打过孔散掉 500mA 充电热量；LED1 双色硬件灯与 LED2 软件灯并排贴近底边导光孔。"
+  },
+  "U2_U13": {
+    name: "U2 (0x20) + U13 (0x21) 双 PCA9535PW + U7 RTC", size: "2× TSSOP-24 + SOIC-8",
+    why: "U2 靠 U3 TPS65185 摆放（短连 7 根电源控制线）；U13 靠右侧按键区/卡槽摆放（方便收束 9 路按键走线，减少跨板长线）。",
+    tips: "4.7kΩ I2C 上拉放主控附近；U7 (PCF8563T) 与 32.768kHz 晶振 Y1 紧靠且下方挖空铺完整地屏蔽。"
+  },
+  "J_DBG": {
+    name: "J_DBG · 2×6 (12-pin) 调试/扩展双排针", size: "15.2 × 5.1 mm (2.54mm)",
+    why: "放在 PCB 内部方便插杜邦线的边缘区域（首版验证板直接焊排针，量产装壳时可改为贴片排母或不焊仅留测试焊盘）。",
+    tips: "包含 UART0(TX/RX)、I2C(SDA/SCL)、GPIO3、U13 EXT_IO、BOOT、EN 及 3.3V/VBUS/2×GND。"
+  },
+  "BAT": {
+    name: "锂电池仓 · 2000~2500mAh 软包电芯", size: "约 70 × 82 × 3.5 mm",
+    why: "利用 L 型一体主板让出的整块矩形空间平铺电芯，电池与 PCB 处于同一平面不叠厚，机身可做到 ~7.5mm 超薄，且绝不挤压脆弱的墨水屏玻璃基板！",
+    tips: "电池背面贴 0.5mm 缓冲泡棉；电池排线直接焊至或插接至 J5 (PH2.0 / SH1.25)。"
+  },
+  "BTNS": {
+    name: "方案 C 独立按键区 (右侧握持边 + 顶部电源)", size: "1 顶键 + 7~9 正面/侧边键",
+    why: "利用 20mm 宽右侧握持边布置 UP/DOWN 大翻页键与 OK/BACK/MENU/LEFT/RIGHT 导航区，重心偏右单手握持不坠手；PWR 键独立放顶部微凹防放包误触。",
+    tips: "每颗按键并 100nF 电容消抖；不用的 LEFT/RIGHT/MENU/AUX 键直接不贴（DNP），不影响任何电路逻辑。"
+  }
+};
+
+function renderSubbar() {
+  const sb = document.getElementById("subbar");
+  if (currentView === "front") {
+    sb.innerHTML = `
+      <span style="font-weight:600;color:var(--muted)">方案 C 按键焊接组合模拟：</span>
+      <button class="btn-sm ${btnTier==='8key'?'active':''}" onclick="setTier('8key')">全焊 8 键 (完整方案 C)</button>
+      <button class="btn-sm ${btnTier==='6key'?'active':''}" onclick="setTier('6key')">空焊左右 → 6 键 (黄金版)</button>
+      <button class="btn-sm ${btnTier==='5key'?'active':''}" onclick="setTier('5key')">再空焊菜单 → 5 键 (极简版)</button>
+      <span style="margin-left:auto;color:var(--accent);font-weight:600" id="simHint">${simLastAction}</span>
+    `;
+  } else {
+    sb.innerHTML = `
+      <label><input type="checkbox" ${showZones?'checked':''} onchange="showZones=this.checked;renderAll()"> 显示分区隔离/天线净空区</label>
+      <label><input type="checkbox" ${showRoutes?'checked':''} onchange="showRoutes=this.checked;renderAll()"> 显示核心高速走线方向</label>
+      <label><input type="checkbox" ${showDims?'checked':''} onchange="showDims=this.checked;renderAll()"> 显示尺寸标注 (mm)</label>
+      <span style="margin-left:auto;color:var(--muted)">💡 点击任意色块/器件查看布局与布线理由</span>
+    `;
+  }
+}
+
+function setTier(t) { btnTier = t; renderAll(); }
+
+function handleSimKey(key) {
+  if (key === "PWR") {
+    simSleeping = !simSleeping;
+    simMenuOpen = false;
+    simLastAction = simSleeping ? "PWR 短按 → 刷待机封面，切断 3.3V_SD，进入 Deep Sleep (<50µA)" : "PWR 唤醒 (GPIO21 RTC EXT0) → 恢复阅读";
+    renderAll(); return;
+  }
+  if (simSleeping) {
+    simLastAction = `休眠中忽略 ${key}（仅 GPIO21 PWR 键可唤醒，防放包误触）`;
+    renderSubbar(); return;
+  }
+  if (key === "DOWN" || key === "RIGHT") {
+    simPage = (simPage + 1) % PAGES.length;
+    simLastAction = `${key} 按下 (U13→GPIO47中断) → 下一页 (第 ${simPage+1}/${PAGES.length} 页)`;
+  } else if (key === "UP" || key === "LEFT") {
+    simPage = (simPage - 1 + PAGES.length) % PAGES.length;
+    simLastAction = `${key} 按下 (U13→GPIO47中断) → 上一页 (第 ${simPage+1}/${PAGES.length} 页)`;
+  } else if (key === "MENU") {
+    simMenuOpen = !simMenuOpen;
+    simLastAction = simMenuOpen ? "MENU → 呼出阅读菜单 (目录/字号/全刷/USB导书)" : "MENU → 关闭阅读菜单";
+  } else if (key === "OK") {
+    simStatusBar = !simStatusBar;
+    simLastAction = simStatusBar ? "OK → 显示底部状态栏 (电量/RTC时间/页码)" : "OK → 隐藏状态栏进入沉浸阅读";
+  } else if (key === "BACK") {
+    if (simMenuOpen) { simMenuOpen = false; simLastAction = "BACK → 返回正文"; }
+    else { simLastAction = "BACK (长按) → 触发墨水屏 GC16 强制全刷清残影！"; }
+  }
+  renderAll();
+}
+
+/* ============================================================================
+ * View 1: Front Enclosure & Ergonomic Plan-C Button Simulator (122 x 158 mm)
+ * Scale: 1 mm = 3.6 px -> 440 x 569 px enclosure inside 620 x 650 viewBox
+ * ============================================================================ */
+function renderFrontView() {
+  const S = 3.6;
+  const ox = 85, oy = 46;
+  const encW = 122 * S, encH = 158 * S; // 439.2 x 568.8
+  // Active 6.0" screen: 90.6 x 122.4 mm; left bezel = 8mm, top bezel = 10mm, right grip = 23.4mm, bottom = 25.6mm
+  const scrX = ox + 8 * S, scrY = oy + 10 * S;
+  const scrW = 90.6 * S, scrH = 122.4 * S;
+  const pg = PAGES[simPage];
+
+  const showLR = btnTier === "8key";
+  const showMenu = btnTier !== "5key";
+
+  // Right grip center X
+  const gx = scrX + scrW + (23.4 * S) / 2;
+
+  const svgHTML = `
+  <svg class="scene" viewBox="0 0 620 655" width="580">
+    <!-- Dimension lines -->
+    <g stroke="#64748b" stroke-width="1" fill="#475569" font-size="11" font-family="ui-monospace,monospace">
+      <line x1="${ox}" y1="${oy-22}" x2="${ox+encW}" y2="${oy-22}"/>
+      <line x1="${ox}" y1="${oy-28}" x2="${ox}" y2="${oy-16}"/>
+      <line x1="${ox+encW}" y1="${oy-28}" x2="${ox+encW}" y2="${oy-16}"/>
+      <text x="${ox+encW/2}" y="${oy-27}" text-anchor="middle" font-weight="600">整机宽 122 mm (含右侧 23mm 单手握持按键区)</text>
+
+      <line x1="${ox-24}" y1="${oy}" x2="${ox-24}" y2="${oy+encH}"/>
+      <line x1="${ox-30}" y1="${oy}" x2="${ox-18}" y2="${oy}"/>
+      <line x1="${ox-30}" y1="${oy+encH}" x2="${ox-18}" y2="${oy+encH}"/>
+      <text x="${ox-32}" y="${oy+encH/2}" text-anchor="middle" transform="rotate(-90 ${ox-32} ${oy+encH/2})" font-weight="600">整机高 158 mm · 厚约 7.5 mm</text>
+    </g>
+
+    <!-- Top Edge: Recessed Power Button -->
+    <g class="sim-btn" onclick="handleSimKey('PWR')">
+      <rect x="${ox + encW - 92}" y="${oy - 6}" width="36" height="8" rx="3" fill="#dc2626" stroke="#991b1b" stroke-width="1.2"/>
+      <text x="${ox + encW - 74}" y="${oy - 10}" text-anchor="middle" font-size="10" fill="#dc2626" font-weight="700">PWR (GPIO21 唤醒)</text>
+    </g>
+
+    <!-- Outer Enclosure Shell (Matte Off-White / Light Grey Reader Body) -->
+    <rect x="${ox}" y="${oy}" width="${encW}" height="${encH}" rx="22" ry="22" fill="#e9edf2" stroke="#94a3b8" stroke-width="2"/>
+    <rect x="${ox+5}" y="${oy+5}" width="${encW-10}" height="${encH-10}" rx="18" ry="18" fill="#f6f8fa" stroke="#cbd5e1" stroke-width="1"/>
+
+    <!-- E-Ink Screen Bezel & Active Area -->
+    <rect x="${scrX-4}" y="${scrY-4}" width="${scrW+8}" height="${scrH+8}" rx="4" fill="#cbd5e1"/>
+    <rect x="${scrX}" y="${scrY}" width="${scrW}" height="${scrH}" rx="2" fill="${simSleeping ? '#dde3e8' : '#f1f2ec'}" stroke="#64748b" stroke-width="1.2"/>
+
+    <!-- Simulated E-Ink Content -->
+    ${simSleeping ? `
+      <g fill="#334155" text-anchor="middle">
+        <rect x="${scrX+48}" y="${scrY+110}" width="${scrW-96}" height="180" rx="10" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <text x="${scrX+scrW/2}" y="${scrY+175}" font-size="22" font-weight="700">深度休眠中</text>
+        <text x="${scrX+scrW/2}" y="${scrY+205}" font-size="13" fill="#475569">Deep Sleep &lt; 50µA · 3.3V_SD 已断电</text>
+        <text x="${scrX+scrW/2}" y="${scrY+238}" font-size="12" fill="#64748b">点击顶部红色 PWR 键唤醒</text>
+        <text x="${scrX+scrW/2}" y="${scrY+340}" font-size="11" fill="#64748b" font-family="ui-monospace,monospace">ED060KC1/KD1 · 1072×1448 · 300 PPI</text>
+      </g>
+    ` : `
+      <g fill="#1e293b">
+        <text x="${scrX+16}" y="${scrY+28}" font-size="11" fill="#64748b">EPDiy-Reader V1 · 300 PPI</text>
+        <text x="${scrX+scrW-16}" y="${scrY+28}" text-anchor="end" font-size="11" fill="#64748b">20:45 · 🔋 86%</text>
+        <line x1="${scrX+14}" y1="${scrY+36}" x2="${scrX+scrW-14}" y2="${scrY+36}" stroke="#94a3b8" stroke-width="0.8"/>
+        <text x="${scrX+16}" y="${scrY+64}" font-size="15.5" font-weight="700">${pg.title}</text>
+        ${pg.body.map((ln, idx) => `<text x="${scrX+16}" y="${scrY+96 + idx*23}" font-size="13" fill="#1e293b">${ln}</text>`).join("")}
+        ${simStatusBar ? `
+          <line x1="${scrX+14}" y1="${scrY+scrH-30}" x2="${scrX+scrW-14}" y2="${scrY+scrH-30}" stroke="#94a3b8" stroke-width="0.8"/>
+          <text x="${scrX+16}" y="${scrY+scrH-11}" font-size="11" fill="#475569">第 ${simPage+1} / ${PAGES.length} 页 · 局刷模式</text>
+          <text x="${scrX+scrW-16}" y="${scrY+scrH-11}" text-anchor="end" font-size="11" fill="#475569">SD: 4-bit 就绪</text>
+        ` : ''}
+        ${simMenuOpen ? `
+          <rect x="${scrX+22}" y="${scrY+scrH-168}" width="${scrW-44}" height="132" rx="6" fill="#ffffff" stroke="#1e293b" stroke-width="1.8"/>
+          <text x="${scrX+36}" y="${scrY+scrH-144}" font-size="13" font-weight="700">阅读菜单 (MENU)</text>
+          <text x="${scrX+36}" y="${scrY+scrH-120}" font-size="12">▸ 1. 书籍目录 / 跳转页码</text>
+          <text x="${scrX+36}" y="${scrY+scrH-98}"  font-size="12">  2. 字体大小 / 行距排版</text>
+          <text x="${scrX+36}" y="${scrY+scrH-76}"  font-size="12">  3. 开启 USB 传书 (MSC 模式)</text>
+          <text x="${scrX+36}" y="${scrY+scrH-54}"  font-size="12">  4. 强制 GC16 全刷 / 系统设置</text>
+        ` : ''}
+      </g>
+    `}
+
+    <!-- Right Grip Zone: Large Tactile Page Turn Keys (Always Populated) -->
+    <g class="sim-btn" onclick="handleSimKey('UP')">
+      <rect x="${gx - 18}" y="${scrY + 62}" width="36" height="72" rx="10" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+      <text x="${gx}" y="${scrY + 95}" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">▲</text>
+      <text x="${gx}" y="${scrY + 112}" text-anchor="middle" font-size="9.5" fill="#475569">UP/上页</text>
+    </g>
+    <g class="sim-btn" onclick="handleSimKey('DOWN')">
+      <rect x="${gx - 18}" y="${scrY + 146}" width="36" height="84" rx="10" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+      <text x="${gx}" y="${scrY + 186}" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">▼</text>
+      <text x="${gx}" y="${scrY + 203}" text-anchor="middle" font-size="9.5" fill="#475569">DN/下页</text>
+    </g>
+
+    <!-- Right Lower Grip: Navigation Cluster (OK / LEFT / RIGHT / BACK / MENU) -->
+    <g class="sim-btn" onclick="handleSimKey('OK')">
+      <circle cx="${gx}" cy="${scrY + 290}" r="18" fill="#ffffff" stroke="#1d6feb" stroke-width="1.6"/>
+      <text x="${gx}" y="${scrY + 294}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d6feb">OK</text>
+    </g>
+    ${showLR ? `
+      <g class="sim-btn" onclick="handleSimKey('LEFT')">
+        <rect x="${gx - 34}" y="${scrY + 277}" width="14" height="26" rx="4" fill="#eef2ff" stroke="#6366f1" stroke-width="1.2"/>
+        <text x="${gx - 27}" y="${scrY + 294}" text-anchor="middle" font-size="9" font-weight="700" fill="#4338ca">◀</text>
+      </g>
+      <g class="sim-btn" onclick="handleSimKey('RIGHT')">
+        <rect x="${gx + 20}" y="${scrY + 277}" width="14" height="26" rx="4" fill="#eef2ff" stroke="#6366f1" stroke-width="1.2"/>
+        <text x="${gx + 27}" y="${scrY + 294}" text-anchor="middle" font-size="9" font-weight="700" fill="#4338ca">▶</text>
+      </g>
+    ` : `
+      <text x="${gx}" y="${scrY + 265}" text-anchor="middle" font-size="8.5" fill="#94a3b8">(L/R 已空焊)</text>
+    `}
+
+    <g class="sim-btn" onclick="handleSimKey('BACK')">
+      <rect x="${gx - 22}" y="${scrY + 324}" width="44" height="28" rx="7" fill="#ffffff" stroke="#475569" stroke-width="1.3"/>
+      <text x="${gx}" y="${scrY + 342}" text-anchor="middle" font-size="10" font-weight="600" fill="#1e293b">BACK</text>
+    </g>
+    ${showMenu ? `
+      <g class="sim-btn" onclick="handleSimKey('MENU')">
+        <rect x="${gx - 22}" y="${scrY + 362}" width="44" height="28" rx="7" fill="#ffffff" stroke="#475569" stroke-width="1.3"/>
+        <text x="${gx}" y="${scrY + 380}" text-anchor="middle" font-size="10" font-weight="600" fill="#1e293b">MENU</text>
+      </g>
+    ` : `
+      <rect x="${gx - 22}" y="${scrY + 362}" width="44" height="28" rx="7" fill="none" stroke="#cbd5e1" stroke-dasharray="3 3"/>
+      <text x="${gx}" y="${scrY + 380}" text-anchor="middle" font-size="9" fill="#94a3b8">DNP</text>
+    `}
+
+    <!-- Bottom Chin: Brand + 2 LED pinholes -->
+    <text x="${scrX + scrW/2}" y="${oy + encH - 36}" text-anchor="middle" font-size="11.5" letter-spacing="2" fill="#94a3b8" font-weight="600">EPDIY READER</text>
+    <circle cx="${scrX + scrW/2 - 14}" cy="${oy + encH - 18}" r="3.5" fill="#ef4444" stroke="#991b1b" stroke-width="0.8"/>
+    <text x="${scrX + scrW/2 - 24}" y="${oy + encH - 14}" text-anchor="end" font-size="9" fill="#64748b">LED1(硬件充电)</text>
+    <circle cx="${scrX + scrW/2 + 14}" cy="${oy + encH - 18}" r="3.5" fill="#2563eb" stroke="#1e40af" stroke-width="0.8"/>
+    <text x="${scrX + scrW/2 + 24}" y="${oy + encH - 14}" text-anchor="start" font-size="9" fill="#64748b">LED2(软件IO46)</text>
+
+    <!-- Bottom Edge Connectors -->
+    <rect x="${ox + 158}" y="${oy + encH - 2}" width="38" height="7" rx="2" fill="#475569"/>
+    <text x="${ox + 177}" y="${oy + encH + 18}" text-anchor="middle" font-size="10" fill="#334155" font-weight="600">USB-C (原生传书/充电)</text>
+
+    <rect x="${ox + 68}" y="${oy + encH - 2}" width="48" height="6" rx="1.5" fill="#0891b2"/>
+    <text x="${ox + 92}" y="${oy + encH + 18}" text-anchor="middle" font-size="10" fill="#0891b2" font-weight="600">MicroSD 卡槽</text>
+
+    <circle cx="${ox + 230}" cy="${oy + encH + 1}" r="2.6" fill="#64748b"/>
+    <text x="${ox + 258}" y="${oy + encH + 18}" text-anchor="middle" font-size="9.5" fill="#64748b">针孔 RST</text>
+  </svg>`;
+
+  document.getElementById("stage").innerHTML = svgHTML;
+  document.getElementById("side").innerHTML = `
+    <h3>正面人机外观说明 <span class="pill">${btnTier==='8key'?'8 键完整':btnTier==='6key'?'6 键黄金':'5 键极简'}</span></h3>
+    <div class="card tip">
+      <strong>👆 直接点击左图按键可交互试操！</strong><br>
+      体验 <code>PWR</code> 休眠唤醒、<code>UP/DOWN</code> 翻页、<code>MENU</code> 菜单、<code>OK</code> 状态栏与 <code>BACK</code> 全刷反馈。
+    </div>
+    <div class="card">
+      <div class="kv"><span>适配屏幕</span><span>6.0" ED060KC1 / KD1</span></div>
+      <div class="kv"><span>可视区尺寸</span><span>90.6 × 122.4 mm</span></div>
+      <div class="kv"><span>整机建议尺寸</span><span>122 × 158 × 7.5 mm</span></div>
+      <div class="kv"><span>左侧/顶部边框</span><span>8 mm / 10 mm</span></div>
+      <div class="kv"><span>右侧按键握持边</span><span>23.4 mm (拇指落位)</span></div>
+      <div class="kv"><span>底部接口</span><span>USB-C · TF 卡 · 2×LED</span></div>
+    </div>
+    <div class="card">
+      <strong>为什么采用「右侧加宽单手握持」布局？</strong><br>
+      1. 6 寸电子书大多单手持握，右侧宽边把重心拉向掌心，拇指自然覆盖 <code>UP / DOWN</code> 大翻页键。<br>
+      2. 整机可直接用 <strong>1 块 L 型一体 PCB</strong> 覆盖底区主板 + 右侧按键条，省去独立的按键小板和连接排线！<br>
+      3. 电源键放顶部微凹处，彻底杜绝放包里误压唤醒。
+    </div>
+  `;
+}
+
+/* ============================================================================
+ * View 2: Back Internal Stackup (L-Shaped Single PCB + 2500mAh LiPo + 34-pin FPC)
+ * Back view mirrors X: Right grip is on the LEFT side when viewed from back!
+ * ============================================================================ */
+function renderStackView() {
+  const S = 3.6;
+  const ox = 85, oy = 38;
+  const encW = 122 * S, encH = 158 * S;
+  // Viewed from BACK: the 23.4mm button wing is on the LEFT!
+  const pcbLeft = ox + 5 * S;
+  const pcbRight = ox + 115 * S;
+  const pcbBottom = oy + 153 * S;
+  const wingW = 18 * S;
+  const baseH = 52 * S;
+  const baseTop = pcbBottom - baseH;
+  const wingTop = oy + 6 * S;
+
+  const svgHTML = `
+  <svg class="scene" viewBox="0 0 620 645" width="580">
+    <!-- Enclosure Outline (Back View) -->
+    <rect x="${ox}" y="${oy}" width="${encW}" height="${encH}" rx="22" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+    <text x="${ox+encW/2}" y="${oy-12}" text-anchor="middle" font-size="12" font-weight="700" fill="#334155">背面开盖内部堆叠视图（从后盖看向屏幕背面 · 厚度约 7.5mm）</text>
+
+    <!-- E-Ink Panel Back Outline (Dashed) -->
+    <rect x="${ox + 18*S}" y="${oy + 6*S}" width="${101.8*S}" height="${138.4*S}" rx="3" fill="#cbd5e1" fill-opacity="0.35" stroke="#64748b" stroke-dasharray="5 3" stroke-width="1.2"/>
+    <text x="${ox + 70*S}" y="${oy + 18*S}" text-anchor="middle" font-size="10.5" fill="#475569">ED060KC1 / ED060KD1 屏背 (101.8 × 138.4 mm)</text>
+
+    <!-- Flat LiPo Battery Cavity (No overlap with PCB!) -->
+    <g class="interactive-part" onclick="showPcbInfo('BAT')">
+      <rect x="${ox + 28*S}" y="${oy + 22*S}" width="${74*S}" height="${74*S}" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+      <rect x="${ox + 56*S}" y="${oy + 96*S}" width="${18*S}" height="10" fill="#92400e" rx="2"/>
+      <text x="${ox + 65*S}" y="${oy + 52*S}" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">软包锂电池仓</text>
+      <text x="${ox + 65*S}" y="${oy + 70*S}" text-anchor="middle" font-size="11.5" fill="#b45309">70 × 82 × 3.5 mm (2000~2500mAh)</text>
+      <text x="${ox + 65*S}" y="${oy + 86*S}" text-anchor="middle" font-size="10.5" fill="#b45309">与主板同层平铺 · 不叠厚 · 不压屏</text>
+    </g>
+
+    <!-- L-Shaped One-Piece Mainboard PCB -->
+    <path d="M ${pcbLeft},${wingTop}
+             L ${pcbLeft+wingW},${wingTop}
+             L ${pcbLeft+wingW},${baseTop}
+             L ${pcbRight},${baseTop}
+             L ${pcbRight},${pcbBottom}
+             L ${pcbLeft},${pcbBottom} Z"
+          fill="#145338" stroke="#2ec27e" stroke-width="2.2"/>
+
+    <!-- Button Wing (Back side of front tactile switches) -->
+    <g class="interactive-part" onclick="showPcbInfo('BTNS')">
+      <rect x="${pcbLeft+10}" y="${wingTop+6}" width="${wingW-20}" height="16" rx="3" fill="#dc2626"/>
+      <text x="${pcbLeft+wingW/2}" y="${wingTop+17}" text-anchor="middle" font-size="8.5" fill="#fff" font-weight="700">PWR</text>
+
+      <rect x="${pcbLeft+10}" y="${oy+74*S*0.42}" width="${wingW-20}" height="46" rx="4" fill="#1e293b" stroke="#94a3b8"/>
+      <text x="${pcbLeft+wingW/2}" y="${oy+74*S*0.42+26}" text-anchor="middle" font-size="9" fill="#e2e8f0">SW1 UP</text>
+
+      <rect x="${pcbLeft+10}" y="${oy+74*S*0.68}" width="${wingW-20}" height="52" rx="4" fill="#1e293b" stroke="#94a3b8"/>
+      <text x="${pcbLeft+wingW/2}" y="${oy+74*S*0.68+29}" text-anchor="middle" font-size="9" fill="#e2e8f0">SW2 DN</text>
+
+      <rect x="${pcbLeft+8}" y="${baseTop-110}" width="${wingW-16}" height="96" rx="5" fill="#1e293b" stroke="#60a5fa" stroke-dasharray="3 2"/>
+      <text x="${pcbLeft+wingW/2}" y="${baseTop-68}" text-anchor="middle" font-size="8.5" fill="#93c5fd">SW3~7</text>
+      <text x="${pcbLeft+wingW/2}" y="${baseTop-54}" text-anchor="middle" font-size="8" fill="#cbd5e1">L/R/OK</text>
+      <text x="${pcbLeft+wingW/2}" y="${baseTop-42}" text-anchor="middle" font-size="8" fill="#cbd5e1">BK/MN</text>
+    </g>
+
+    <!-- Bottom Mainboard Modules -->
+    ${showZones ? `
+      <!-- Antenna Keep-Out Zone on Far Right Edge (Back view) -->
+      <rect x="${pcbRight-32}" y="${baseTop+6}" width="38" height="72" rx="4" fill="rgba(220,38,38,0.22)" stroke="#f87171" stroke-dasharray="4 3" stroke-width="1.5"/>
+      <text x="${pcbRight-13}" y="${baseTop+44}" text-anchor="middle" font-size="9" fill="#fecaca" font-weight="700" transform="rotate(90 ${pcbRight-13} ${baseTop+44})">天线净空区</text>
+    ` : ''}
+
+    <!-- U8 ESP32-S3-WROOM-1 -->
+    <g class="interactive-part" onclick="showPcbInfo('U8')">
+      <rect x="${pcbRight-98}" y="${baseTop+12}" width="92" height="65" rx="3" fill="#334155" stroke="#e2e8f0" stroke-width="1.4"/>
+      <rect x="${pcbRight-28}" y="${baseTop+12}" width="22" height="65" fill="#1e293b" stroke="#f87171" stroke-width="1"/>
+      <text x="${pcbRight-62}" y="${baseTop+42}" text-anchor="middle" font-size="10.5" fill="#fff" font-weight="700">ESP32-S3</text>
+      <text x="${pcbRight-62}" y="${baseTop+56}" text-anchor="middle" font-size="8.5" fill="#cbd5e1">N16R8</text>
+    </g>
+
+    <!-- U10 34-pin FPC + Ribbon Cable straight from screen -->
+    <g class="interactive-part" onclick="showPcbInfo('U10')">
+      <rect x="${ox + 54*S}" y="${oy + 134*S}" width="${18*S}" height="${14*S}" fill="#f59e0b" fill-opacity="0.72" stroke="#b45309" stroke-width="1.2"/>
+      <text x="${ox + 63*S}" y="${oy + 143*S}" text-anchor="middle" font-size="8.5" fill="#451a03" font-weight="700">34P FPC 直插</text>
+      <rect x="${ox + 51*S}" y="${baseTop + 26}" width="${24*S}" height="20" rx="2" fill="#fef08a" stroke="#ca8a04" stroke-width="1.5"/>
+      <text x="${ox + 63*S}" y="${baseTop + 39}" text-anchor="middle" font-size="9" fill="#713f12" font-weight="700">U10 (34-pin)</text>
+    </g>
+
+    <!-- U3 TPS651851 High Voltage Zone -->
+    <g class="interactive-part" onclick="showPcbInfo('U3')">
+      <rect x="${pcbLeft + wingW + 14}" y="${baseTop + 14}" width="88" height="62" rx="4" fill="rgba(220,38,38,0.22)" stroke="#f87171" stroke-width="1.4"/>
+      <rect x="${pcbLeft + wingW + 40}" y="${baseTop + 30}" width="26" height="26" rx="2" fill="#1e293b" stroke="#fca5a5"/>
+      <text x="${pcbLeft + wingW + 58}" y="${baseTop + 26}" text-anchor="middle" font-size="9" fill="#fecaca" font-weight="700">U3 TPS651851 高压区</text>
+      <text x="${pcbLeft + wingW + 58}" y="${baseTop + 69}" text-anchor="middle" font-size="8" fill="#fecaca">+22/-20/±15V · L1/L2</text>
+    </g>
+
+    <!-- U2 + U13 + U7 -->
+    <g class="interactive-part" onclick="showPcbInfo('U2_U13')">
+      <rect x="${pcbLeft + wingW + 14}" y="${baseTop + 86}" width="42" height="32" rx="2" fill="#1e293b" stroke="#60a5fa"/>
+      <text x="${pcbLeft + wingW + 35}" y="${baseTop + 105}" text-anchor="middle" font-size="8.5" fill="#93c5fd" font-weight="700">U13(21)</text>
+
+      <rect x="${pcbLeft + wingW + 64}" y="${baseTop + 86}" width="42" height="32" rx="2" fill="#1e293b" stroke="#60a5fa"/>
+      <text x="${pcbLeft + wingW + 85}" y="${baseTop + 105}" text-anchor="middle" font-size="8.5" fill="#93c5fd" font-weight="700">U2(20)</text>
+
+      <rect x="${pcbLeft + wingW + 114}" y="${baseTop + 88}" width="32" height="26" rx="2" fill="#1e293b" stroke="#a78bfa"/>
+      <text x="${pcbLeft + wingW + 130}" y="${baseTop + 104}" text-anchor="middle" font-size="8" fill="#ddd6fe">RTC</text>
+    </g>
+
+    <!-- J_SD MicroSD -->
+    <g class="interactive-part" onclick="showPcbInfo('J_SD')">
+      <rect x="${pcbRight - 64}" y="${pcbBottom - 56}" width="54" height="56" rx="2" fill="#0e7490" stroke="#67e8f9" stroke-width="1.4"/>
+      <text x="${pcbRight - 37}" y="${pcbBottom - 30}" text-anchor="middle" font-size="9.5" fill="#fff" font-weight="700">MicroSD</text>
+      <text x="${pcbRight - 37}" y="${pcbBottom - 16}" text-anchor="middle" font-size="8" fill="#cffafe">4-bit+Q2</text>
+    </g>
+
+    <!-- J1 USB-C + TP4056 -->
+    <g class="interactive-part" onclick="showPcbInfo('J1')">
+      <rect x="${ox + 56*S}" y="${pcbBottom - 26}" width="36" height="26" rx="2" fill="#475569" stroke="#e2e8f0" stroke-width="1.3"/>
+      <text x="${ox + 56*S + 18}" y="${pcbBottom - 10}" text-anchor="middle" font-size="8.5" fill="#fff" font-weight="700">USB-C</text>
+
+      <rect x="${pcbLeft + wingW + 14}" y="${pcbBottom - 46}" width="54" height="32" rx="2" fill="#7c2d12" stroke="#fdba74"/>
+      <text x="${pcbLeft + wingW + 41}" y="${pcbBottom - 27}" text-anchor="middle" font-size="8.5" fill="#ffedd5" font-weight="700">TP4056/U1</text>
+    </g>
+
+    <!-- J_DBG 2x6 Header -->
+    <g class="interactive-part" onclick="showPcbInfo('J_DBG')">
+      <rect x="${ox + 45*S}" y="${baseTop + 88}" width="56" height="26" rx="2" fill="#0f172a" stroke="#facc15" stroke-width="1.4"/>
+      <text x="${ox + 45*S + 28}" y="${baseTop + 104}" text-anchor="middle" font-size="8.5" fill="#fef08a" font-weight="700">2×6 调试排针</text>
+    </g>
+  </svg>`;
+
+  document.getElementById("stage").innerHTML = svgHTML;
+  showPcbInfo("BAT");
+}
+
+/* ============================================================================
+ * View 3: First-Rev Bring-Up Rectangular PCB Layout (92 x 52 mm, <100x100mm!)
+ * Scale: 1 mm = 6.2 px -> 570 x 322 px inside 720 x 470 viewBox
+ * ============================================================================ */
+function renderRectPcbView() {
+  const S = 6.2;
+  const ox = 74, oy = 68;
+  const W = 92 * S, H = 52 * S; // 570.4 x 322.4
+
+  const svgHTML = `
+  <svg class="scene" viewBox="0 0 720 475" width="690">
+    <!-- Board Dimensions -->
+    ${showDims ? `
+      <g stroke="#64748b" stroke-width="1" fill="#334155" font-size="11.5" font-family="ui-monospace,monospace">
+        <line x1="${ox}" y1="${oy-26}" x2="${ox+W}" y2="${oy-26}"/>
+        <line x1="${ox}" y1="${oy-32}" x2="${ox}" y2="${oy-20}"/>
+        <line x1="${ox+W}" y1="${oy-32}" x2="${ox+W}" y2="${oy-20}"/>
+        <text x="${ox+W/2}" y="${oy-32}" text-anchor="middle" font-weight="700">92.0 mm（100×100mm 内低成本 4 层板打样尺寸）</text>
+
+        <line x1="${ox-26}" y1="${oy}" x2="${ox-26}" y2="${oy+H}"/>
+        <line x1="${ox-32}" y1="${oy}" x2="${ox-20}" y2="${oy}"/>
+        <line x1="${ox-32}" y1="${oy+H}" x2="${ox-20}" y2="${oy+H}"/>
+        <text x="${ox-34}" y="${oy+H/2}" text-anchor="middle" transform="rotate(-90 ${ox-34} ${oy+H/2})" font-weight="700">52.0 mm</text>
+      </g>
+    ` : ''}
+
+    <!-- PCB Substrate -->
+    <rect x="${ox}" y="${oy}" width="${W}" height="${H}" rx="12" fill="#145338" stroke="#2ec27e" stroke-width="2.5"/>
+
+    <!-- 4× M2.5 Mounting Holes -->
+    ${[[ox+18, oy+18], [ox+W-18, oy+18], [ox+18, oy+H-18], [ox+W-18, oy+H-18]].map(([cx,cy]) => `
+      <circle cx="${cx}" cy="${cy}" r="10" fill="#eab308" fill-opacity="0.3" stroke="#facc15" stroke-width="1.5"/>
+      <circle cx="${cx}" cy="${cy}" r="5.5" fill="#f3f5f8"/>
+    `).join("")}
+
+    <!-- Partition Zones -->
+    ${showZones ? `
+      <!-- Antenna Keep-Out -->
+      <rect x="${ox-10}" y="${oy+38}" width="46" height="114" rx="4" fill="rgba(239,68,68,0.22)" stroke="#f87171" stroke-dasharray="5 3" stroke-width="1.6"/>
+      <text x="${ox+10}" y="${oy+96}" text-anchor="middle" font-size="10" fill="#fecaca" font-weight="700" transform="rotate(-90 ${ox+10} ${oy+96})">天线净空区(四层挖空)</text>
+
+      <!-- High Voltage Zone -->
+      <rect x="${ox+346}" y="${oy+14}" width="174" height="156" rx="8" fill="rgba(239,68,68,0.14)" stroke="#f87171" stroke-dasharray="5 3" stroke-width="1.4"/>
+      <text x="${ox+433}" y="${oy+29}" text-anchor="middle" font-size="10" fill="#fecaca" font-weight="700">⚡ 高压电源区 (TPS651851)</text>
+
+      <!-- Digital / High-Speed Zone -->
+      <rect x="${ox+42}" y="${oy+14}" width="290" height="170" rx="8" fill="rgba(56,189,248,0.10)" stroke="#38bdf8" stroke-dasharray="5 3" stroke-width="1.2"/>
+      <text x="${ox+186}" y="${oy+29}" text-anchor="middle" font-size="10" fill="#bae6fd" font-weight="700">高速数字核心区 (ESP32-S3 + 34-pin + SDMMC)</text>
+    ` : ''}
+
+    <!-- High-Speed Routing Guides -->
+    ${showRoutes ? `
+      <g fill="none" stroke-width="2.4" stroke-linecap="round" opacity="0.88">
+        <!-- EPD 8-bit bus: U8 -> U10 -->
+        <path d="M ${ox+185},${oy+96} L ${ox+248},${oy+96} L ${ox+248},${oy+74}" stroke="#facc15" stroke-dasharray="6 3"/>
+        <text x="${ox+218}" y="${oy+90}" font-size="9.5" fill="#fef08a" font-weight="700">D0~D7 / XCL</text>
+        <!-- SDMMC 4-bit: U8 -> J_SD -->
+        <path d="M ${ox+136},${oy+154} L ${ox+136},${oy+222}" stroke="#22d3ee" stroke-dasharray="6 3"/>
+        <text x="${ox+142}" y="${oy+196}" font-size="9.5" fill="#a5f3fc" font-weight="700">SDMMC 4-bit (GPIO9~14)</text>
+        <!-- USB 90ohm diff: J1 -> U4 -> U8 -->
+        <path d="M ${ox+58},${oy+H-22} L ${ox+58},${oy+152}" stroke="#f472b6" stroke-dasharray="5 3"/>
+        <text x="${ox+63}" y="${oy+235}" font-size="9.5" fill="#fbcfe8" font-weight="700">USB 90Ω 差分</text>
+        <!-- I2C bus -->
+        <path d="M ${ox+185},${oy+132} L ${ox+292},${oy+132} L ${ox+292},${oy+226}" stroke="#a78bfa" stroke-dasharray="4 3"/>
+      </g>
+    ` : ''}
+
+    <!-- U8 ESP32-S3-WROOM-1 (25.5 x 18mm -> 158 x 112px) -->
+    <g class="interactive-part" onclick="showPcbInfo('U8')">
+      <rect x="${ox+28}" y="${oy+42}" width="158" height="112" rx="4" fill="#334155" stroke="#f8fafc" stroke-width="1.6"/>
+      <rect x="${ox+28}" y="${oy+42}" width="38" height="112" fill="#0f172a" stroke="#f87171" stroke-width="1.2"/>
+      <text x="${ox+47}" y="${oy+102}" text-anchor="middle" font-size="9" fill="#fca5a5" transform="rotate(-90 ${ox+47} ${oy+102})">PCB ANTENNA</text>
+      <text x="${ox+124}" y="${oy+90}" text-anchor="middle" font-size="13" fill="#fff" font-weight="700">U8: ESP32-S3</text>
+      <text x="${ox+124}" y="${oy+108}" text-anchor="middle" font-size="10" fill="#cbd5e1">WROOM-1-N16R8</text>
+      <text x="${ox+124}" y="${oy+125}" text-anchor="middle" font-size="9" fill="#94a3b8">18 × 25.5 mm</text>
+    </g>
+
+    <!-- U10 34-pin FPC Connector (22.5 x 5.2mm -> 140 x 32px) -->
+    <g class="interactive-part" onclick="showPcbInfo('U10')">
+      <rect x="${ox+206}" y="${oy+40}" width="120" height="32" rx="3" fill="#fef08a" stroke="#ca8a04" stroke-width="1.8"/>
+      <text x="${ox+266}" y="${oy+59}" text-anchor="middle" font-size="10.5" fill="#713f12" font-weight="700">U10: 34-pin FPC</text>
+      <text x="${ox+266}" y="${oy+83}" text-anchor="middle" font-size="8.5" fill="#fef08a">C34~C38 + TP1~5 就近</text>
+    </g>
+
+    <!-- U3 TPS651851 + Inductors -->
+    <g class="interactive-part" onclick="showPcbInfo('U3')">
+      <rect x="${ox+396}" y="${oy+62}" width="54" height="54" rx="3" fill="#1e293b" stroke="#f87171" stroke-width="1.6"/>
+      <text x="${ox+423}" y="${oy+87}" text-anchor="middle" font-size="10" fill="#fff" font-weight="700">U3</text>
+      <text x="${ox+423}" y="${oy+100}" text-anchor="middle" font-size="8" fill="#fca5a5">TPS651851</text>
+      <text x="${ox+423}" y="${oy+112}" text-anchor="middle" font-size="7.5" fill="#fecaca">EPAD=VNEG</text>
+
+      <rect x="${ox+358}" y="${oy+54}" width="28" height="28" rx="3" fill="#475569" stroke="#cbd5e1"/>
+      <text x="${ox+372}" y="${oy+71}" text-anchor="middle" font-size="8.5" fill="#fff">L1</text>
+      <rect x="${ox+358}" y="${oy+92}" width="28" height="28" rx="3" fill="#475569" stroke="#cbd5e1"/>
+      <text x="${ox+372}" y="${oy+109}" text-anchor="middle" font-size="8.5" fill="#fff">L2</text>
+
+      <rect x="${ox+462}" y="${oy+54}" width="48" height="72" rx="3" fill="#334155" stroke="#fb923c"/>
+      <text x="${ox+486}" y="${oy+86}" text-anchor="middle" font-size="8.5" fill="#fed7aa">D1~D6</text>
+      <text x="${ox+486}" y="${oy+100}" text-anchor="middle" font-size="8" fill="#fed7aa">R/C 高压</text>
+      <text x="${ox+433}" y="${oy+155}" text-anchor="middle" font-size="8.5" fill="#fecaca">TH1 (10k NTC) 靠屏/芯片测温</text>
+    </g>
+
+    <!-- J1 USB-C + U4 + TP4056 + U1 + J5 Battery -->
+    <g class="interactive-part" onclick="showPcbInfo('J1')">
+      <rect x="${ox+34}" y="${oy+H-46}" width="54" height="46" rx="3" fill="#475569" stroke="#e2e8f0" stroke-width="1.6"/>
+      <text x="${ox+61}" y="${oy+H-20}" text-anchor="middle" font-size="10.5" fill="#fff" font-weight="700">J1 USB-C</text>
+
+      <rect x="${ox+36}" y="${oy+H-74}" width="26" height="20" rx="2" fill="#1e293b" stroke="#f472b6"/>
+      <text x="${ox+49}" y="${oy+H-61}" text-anchor="middle" font-size="8" fill="#fbcfe8">U4</text>
+
+      <rect x="${ox+396}" y="${oy+H-78}" width="54" height="36" rx="3" fill="#7c2d12" stroke="#fdba74"/>
+      <text x="${ox+423}" y="${oy+H-57}" text-anchor="middle" font-size="9" fill="#ffedd5" font-weight="700">U11 4056</text>
+
+      <rect x="${ox+460}" y="${oy+H-78}" width="46" height="36" rx="3" fill="#7c2d12" stroke="#fdba74"/>
+      <text x="${ox+483}" y="${oy+H-57}" text-anchor="middle" font-size="8.5" fill="#ffedd5">Q1+U1</text>
+
+      <rect x="${ox+454}" y="${oy+H-34}" width="52" height="28" rx="3" fill="#f8fafc" stroke="#dc2626" stroke-width="1.5"/>
+      <text x="${ox+480}" y="${oy+H-17}" text-anchor="middle" font-size="9" fill="#b91c1c" font-weight="700">J5 BAT+</text>
+
+      <!-- LED1 & LED2 -->
+      <circle cx="${ox+98}" cy="${oy+H-14}" r="5" fill="#ef4444" stroke="#fff"/>
+      <text x="${ox+98}" y="${oy+H-23}" text-anchor="middle" font-size="7.5" fill="#fecaca">LED1</text>
+      <circle cx="${ox+116}" cy="${oy+H-14}" r="5" fill="#3b82f6" stroke="#fff"/>
+      <text x="${ox+116}" y="${oy+H-23}" text-anchor="middle" font-size="7.5" fill="#bfdbfe">LED2</text>
+    </g>
+
+    <!-- J_SD MicroSD + Q2 -->
+    <g class="interactive-part" onclick="showPcbInfo('J_SD')">
+      <rect x="${ox+134}" y="${oy+H-94}" width="90" height="94" rx="3" fill="#0e7490" stroke="#67e8f9" stroke-width="1.6"/>
+      <text x="${ox+179}" y="${oy+H-50}" text-anchor="middle" font-size="11" fill="#fff" font-weight="700">J_SD MicroSD</text>
+      <text x="${ox+179}" y="${oy+H-34}" text-anchor="middle" font-size="9" fill="#cffafe">4-bit SDMMC</text>
+      <text x="${ox+179}" y="${oy+H-18}" text-anchor="middle" font-size="8" fill="#a5f3fc">Q2 + 47k×5→3.3V_SD</text>
+    </g>
+
+    <!-- U2 + U13 + U7 RTC -->
+    <g class="interactive-part" onclick="showPcbInfo('U2_U13')">
+      <rect x="${ox+240}" y="${oy+196}" width="64" height="40" rx="3" fill="#1e293b" stroke="#60a5fa" stroke-width="1.4"/>
+      <text x="${ox+272}" y="${oy+214}" text-anchor="middle" font-size="9.5" fill="#93c5fd" font-weight="700">U2 PCA9535</text>
+      <text x="${ox+272}" y="${oy+228}" text-anchor="middle" font-size="8" fill="#cbd5e1">0x20 (屏控)</text>
+
+      <rect x="${ox+316}" y="${oy+196}" width="64" height="40" rx="3" fill="#1e293b" stroke="#38bdf8" stroke-width="1.4"/>
+      <text x="${ox+348}" y="${oy+214}" text-anchor="middle" font-size="9.5" fill="#7dd3fc" font-weight="700">U13 PCA9535</text>
+      <text x="${ox+348}" y="${oy+228}" text-anchor="middle" font-size="8" fill="#cbd5e1">0x21 (交互)</text>
+
+      <rect x="${ox+396}" y="${oy+192}" width="54" height="36" rx="3" fill="#1e293b" stroke="#a78bfa"/>
+      <text x="${ox+423}" y="${oy+210}" text-anchor="middle" font-size="9" fill="#ddd6fe" font-weight="700">U7 RTC</text>
+      <text x="${ox+423}" y="${oy+222}" text-anchor="middle" font-size="7.5" fill="#c4b5fd">32.768kHz</text>
+    </g>
+
+    <!-- J_DBG 2x6 Pin Header -->
+    <g class="interactive-part" onclick="showPcbInfo('J_DBG')">
+      <rect x="${ox+240}" y="${oy+H-66}" width="118" height="46" rx="3" fill="#0f172a" stroke="#facc15" stroke-width="1.6"/>
+      ${[0,1,2,3,4,5].map(i => `
+        <circle cx="${ox+255+i*18}" cy="${oy+H-52}" r="3.5" fill="#facc15"/>
+        <circle cx="${ox+255+i*18}" cy="${oy+H-34}" r="3.5" fill="#facc15"/>
+      `).join("")}
+      <text x="${ox+299}" y="${oy+H-10}" text-anchor="middle" font-size="9" fill="#fef08a" font-weight="700">J_DBG: 2×6 调试排针 (8 信号)</text>
+    </g>
+
+    <!-- Right Edge: Plan C Tactile Switches Strip (for bench bring-up) -->
+    <g class="interactive-part" onclick="showPcbInfo('BTNS')">
+      <rect x="${ox+W-42}" y="${oy+36}" width="36" height="248" rx="6" fill="#0f172a" stroke="#94a3b8" stroke-width="1.3"/>
+      <text x="${ox+W-24}" y="${oy+51}" text-anchor="middle" font-size="8" fill="#fca5a5" font-weight="700">PWR</text>
+      ${["UP","DN","OK","BK","MN","L*","R*"].map((k, idx) => `
+        <rect x="${ox+W-36}" y="${oy+58 + idx*31}" width="24" height="22" rx="3" fill="${k.includes('*')?'none':'#334155'}" stroke="${k.includes('*')?'#64748b':'#e2e8f0'}" stroke-dasharray="${k.includes('*')?'3 2':'none'}"/>
+        <text x="${ox+W-24}" y="${oy+72 + idx*31}" text-anchor="middle" font-size="8.5" fill="${k.includes('*')?'#94a3b8':'#fff'}" font-weight="600">${k}</text>
+      `).join("")}
+    </g>
+
+    <!-- Footer Note -->
+    <text x="${ox+W/2}" y="${oy+H+28}" text-anchor="middle" font-size="11" fill="#475569">
+      建议 4 层板叠层：Top (主器件/高速线) — L2 (完整 GND 参考层) — L3 (3.3V/VIN/低速线) — Bottom (按键/辅助电容)
+    </text>
+  </svg>`;
+
+  document.getElementById("stage").innerHTML = svgHTML;
+  showPcbInfo("U8");
+}
+
+function showPcbInfo(key) {
+  const d = PCB_DETAILS[key];
+  if (!d) return;
+  document.getElementById("side").innerHTML = `
+    <h3>布局分区详情 <span class="pill">${currentView==='stack'?'L型一体板':'92×52 验证板'}</span></h3>
+    <div class="card tip">
+      <strong>${d.name}</strong><br>
+      <span style="font-size:11.5px;color:var(--muted)">参考占位：${d.size}</span>
+    </div>
+    <div class="card">
+      <strong>📍 摆放理由</strong><br>${d.why}
+    </div>
+    <div class="card ${key==='U3'?'warn':''}">
+      <strong>🛠️ 布线与工艺要点</strong><br>${d.tips}
+    </div>
+    <div class="card">
+      <strong>两阶段打样策略建议</strong><br>
+      • <strong>V1.0 首版验证（本页 Tab 3，92×52mm 矩形板）</strong>：控制在 100×100mm 以内低成本快速打样，验证 ED060KC1/KD1 刷屏、SDMMC 4-bit、USB 传书、按键中断与 Deep Sleep 功耗。<br>
+      • <strong>V1.1 装壳定版（Tab 2，L 型一体板）</strong>：软件调通后按外壳 3D 结构拉出右侧按键翼，与 2500mAh 电池平铺进 7.5mm 超薄机身。
+    </div>
+    <div class="legend">
+      <span class="leg-item"><i class="swatch" style="background:#ef4444"></i>高压/天线禁区</span>
+      <span class="leg-item"><i class="swatch" style="background:#facc15"></i>34-pin/排针</span>
+      <span class="leg-item"><i class="swatch" style="background:#0e7490"></i>MicroSD 4-bit</span>
+      <span class="leg-item"><i class="swatch" style="background:#3b82f6"></i>双 PCA9535</span>
+    </div>
+  `;
+}
+
+function renderAll() {
+  renderSubbar();
+  if (currentView === "front") renderFrontView();
+  else if (currentView === "stack") renderStackView();
+  else renderRectPcbView();
+}
+
+document.querySelectorAll(".tab").forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+    t.classList.add("active");
+    currentView = t.getAttribute("data-view");
+    renderAll();
+  };
+});
+
+renderAll();
+</script>
+</body>
+</html>

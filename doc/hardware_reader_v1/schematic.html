@@ -1,0 +1,1728 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EPDiy-Reader V1 器件级完整原理图 (含全部 R/C/L/D/SW &amp; BOM)</title>
+<style>
+  :root {
+    --bg: #f3f5f8;
+    --sheet-bg: #ffffff;
+    --grid-minor: #eef2f6;
+    --grid-major: #dfe6ef;
+    --panel-bg: #ffffff;
+    --border: #d2dbe6;
+    --text: #18212c;
+    --muted: #5a6a7e;
+    --accent: #1d6feb;
+    --accent-soft: #e8f1ff;
+    --ic-fill: #fffdf4;
+    --ic-stroke: #8c2d19;
+    --sym-stroke: #8c2d19;
+    --wire: #15803d;
+    --pwr: #c81e1e;
+    --gnd: #1e293b;
+    --val-text: #0f4c81;
+    --ref-text: #7c2d12;
+    --tag-bg: #eff6ff;
+    --tag-border: #60a5fa;
+    --tag-text: #1e40af;
+    --opt: #64748b;
+    --warn-bg: #fef2f2;
+    --warn-border: #dc2626;
+    --warn-text: #991b1b;
+    --hl: #ff6b00;
+  }
+  body.dark {
+    --bg: #0d131a;
+    --sheet-bg: #121a24;
+    --grid-minor: #182230;
+    --grid-major: #212f42;
+    --panel-bg: #151e2a;
+    --border: #2a3a4e;
+    --text: #e6edf5;
+    --muted: #93a6bd;
+    --accent: #58a6ff;
+    --accent-soft: #172b45;
+    --ic-fill: #1a2432;
+    --ic-stroke: #e59070;
+    --sym-stroke: #f0a480;
+    --wire: #4ade80;
+    --pwr: #ff6b6b;
+    --gnd: #94a3b8;
+    --val-text: #7dd3fc;
+    --ref-text: #fdba74;
+    --tag-bg: #162a44;
+    --tag-border: #3b82f6;
+    --tag-text: #93c5fd;
+    --opt: #7c8ea6;
+    --warn-bg: #311519;
+    --warn-border: #f87171;
+    --warn-text: #fca5a5;
+    --hl: #ffb020;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); }
+
+  .app { display: flex; flex-direction: column; height: 100vh; }
+  .toolbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 14px; background: var(--panel-bg); border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .brand { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 7px; }
+  .pill { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .sheet-bar {
+    display: flex; align-items: center; gap: 6px; padding: 6px 14px;
+    background: var(--panel-bg); border-bottom: 1px solid var(--border); overflow-x: auto; flex-shrink: 0;
+  }
+  .tab {
+    padding: 5px 11px; font-size: 12px; font-weight: 600; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--panel-bg); color: var(--text); cursor: pointer; white-space: nowrap;
+  }
+  .tab:hover { border-color: var(--accent); color: var(--accent); }
+  .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  .btn {
+    padding: 5px 10px; font-size: 12px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--panel-bg); color: var(--text); cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.08); color: #fff; }
+  .search {
+    padding: 5px 10px; font-size: 12px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--bg); color: var(--text); width: 200px; outline: none;
+  }
+  .search:focus { border-color: var(--accent); }
+
+  .main { display: flex; flex: 1; min-height: 0; }
+  .viewport { flex: 1; position: relative; overflow: hidden; background: var(--sheet-bg); cursor: grab; }
+  .viewport.dragging { cursor: grabbing; }
+  svg#eda { width: 100%; height: 100%; display: block; user-select: none; }
+
+  .bom-view {
+    flex: 1; overflow: auto; padding: 16px 20px; background: var(--bg); display: none;
+  }
+  .bom-card {
+    background: var(--panel-bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+  }
+  table.bom { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+  table.bom th, table.bom td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  table.bom th { background: var(--accent-soft); color: var(--text); font-weight: 700; position: sticky; top: 0; }
+  table.bom tr:hover { background: var(--accent-soft); }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-weight: 600; }
+  .tag-new { background: #dcfce7; color: #166534; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .tag-opt { background: #fef3c7; color: #92400e; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .tag-v7  { background: var(--accent-soft); color: var(--accent); padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .tag-mod { background: #fee2e2; color: #991b1b; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+
+  .inspector {
+    width: 315px; background: var(--panel-bg); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0; overflow: hidden;
+  }
+  .insp-hd { padding: 10px 14px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+  .insp-bd { padding: 12px 14px; overflow-y: auto; flex: 1; font-size: 12px; line-height: 1.55; }
+  .box { border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; font-size: 11.5px; border: 1px solid var(--border); background: var(--bg); }
+  .box.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+  .box.info { background: var(--accent-soft); border-color: var(--tag-border); }
+  .kv { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed var(--border); gap: 6px; }
+  .kv span:first-child { color: var(--muted); }
+  .kv span:last-child { font-family: ui-monospace, Consolas, monospace; font-weight: 600; text-align: right; }
+
+  .hud {
+    position: absolute; bottom: 12px; left: 12px; display: flex; align-items: center; gap: 6px;
+    background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px;
+    font-size: 11.5px; box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+  }
+  .toast {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    background: #111827; color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 12px;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 99;
+  }
+  .toast.show { opacity: 1; }
+
+  .net-el { cursor: pointer; }
+  .net-el:hover rect { stroke: var(--hl); stroke-width: 2; }
+  .hl-tag rect { fill: var(--hl) !important; stroke: var(--hl) !important; stroke-width: 2 !important; }
+  .hl-tag text { fill: #fff !important; font-weight: 700 !important; }
+  .hl-wire { stroke: var(--hl) !important; stroke-width: 2.8 !important; }
+  .dim { opacity: 0.2; }
+
+  @media (max-width: 780px) {
+    .main { flex-direction: column; }
+    .inspector { width: 100%; height: 220px; border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="toolbar">
+    <div class="brand">
+      <span>⚡ EPDiy-Reader V1 完整器件级原理图</span>
+      <span class="pill">含全部 R/C/L/D/Q/Y/TH/SW</span>
+      <span class="pill">ED060KC1/KD1 34-pin</span>
+    </div>
+    <input id="searchBox" class="search" placeholder="搜索位号或网络 (如 R23, C34, SD_CLK)..." />
+    <button class="btn" id="btnClear">清除高亮</button>
+    <button class="btn" id="btnFit">适配窗口</button>
+    <button class="btn" id="btnTheme">深色蓝图</button>
+    <div style="flex:1"></div>
+    <button class="btn primary" id="btnCopyGPT">📋 复制 GPT 完整网表+BOM (JSON)</button>
+  </div>
+
+  <div class="sheet-bar" id="sheetBar">
+    <button class="tab active" data-sheet="s1">Sheet 1 · USB-C / 充电 / 电源 / 2×LED</button>
+    <button class="tab" data-sheet="s2">Sheet 2 · ESP32-S3 / 复位 / I2C / RTC</button>
+    <button class="tab" data-sheet="s3">Sheet 3 · TPS651851 高压电源 &amp; 34-pin 屏座</button>
+    <button class="tab" data-sheet="s4">Sheet 4 · MicroSD 4-bit + PMOS &amp; 2×6 排针</button>
+    <button class="tab" data-sheet="s5">Sheet 5 · 双 PCA9535 &amp; 方案 C 按键阵</button>
+    <button class="tab" data-sheet="bom">Sheet 6 · 完整 BOM 元器件表 (100+ 器件)</button>
+  </div>
+
+  <div class="main">
+    <div class="viewport" id="viewport">
+      <svg id="eda" viewBox="0 0 1720 1080">
+        <defs>
+          <pattern id="gMinor" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="var(--grid-minor)" stroke-width="0.8"/>
+          </pattern>
+          <pattern id="gMajor" width="100" height="100" patternUnits="userSpaceOnUse">
+            <rect width="100" height="100" fill="url(#gMinor)"/>
+            <path d="M 100 0 L 0 0 0 100" fill="none" stroke="var(--grid-major)" stroke-width="1.2"/>
+          </pattern>
+        </defs>
+        <g id="world">
+          <rect x="0" y="0" width="1720" height="1080" fill="url(#gMajor)" stroke="var(--border)" stroke-width="2"/>
+          <g id="sheetRoot"></g>
+        </g>
+      </svg>
+      <div class="hud">
+        <button class="btn" id="zOut">−</button>
+        <span id="zVal" class="mono" style="min-width:42px;text-align:center">100%</span>
+        <button class="btn" id="zIn">+</button>
+        <span style="color:var(--muted);margin-left:4px">滚轮缩放 · 拖动平移 · 点击蓝色网络标签全局高亮</span>
+      </div>
+    </div>
+
+    <div class="bom-view" id="bomView"></div>
+
+    <aside class="inspector">
+      <div class="insp-hd">
+        <span id="inspTitle">原理图说明</span>
+        <span class="pill" id="inspBadge">Rev 1.1</span>
+      </div>
+      <div class="insp-bd" id="inspBody"></div>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================================
+ * 1. COMPLETE BOM DATA (100% of V7 kept passives + all newly added components)
+ * ============================================================================ */
+const BOM = [
+  // Active ICs & Connectors
+  { ref:"U8", val:"ESP32-S3-WROOM-1-N16R8", pkg:"Module 18×25.5", qty:1, sheet:"Sheet 2", status:"v7", note:"16MB Flash + 8MB Octal PSRAM (GPIO35~37禁连)" },
+  { ref:"U3", val:"TPS651851RSLR", pkg:"QFN-48 0.4mm", qty:1, sheet:"Sheet 3", status:"v7", note:"墨水屏 PMIC (I2C 0x68)；⚠️ Pin49 EPAD 必接 VNEG_IN" },
+  { ref:"U2", val:"PCA9535PW", pkg:"TSSOP-24", qty:1, sheet:"Sheet 5", status:"v7", note:"I2C 扩展 #1 (0x20, ~INT=GPIO38)，原 V7 屏控零改动" },
+  { ref:"U13", val:"PCA9535PW (或 PCA9555PW)", pkg:"TSSOP-24", qty:1, sheet:"Sheet 5", status:"new", note:"新增 I2C 扩展 #2 (0x21, ~INT=GPIO47)，管按键/SD/充电" },
+  { ref:"U7", val:"PCF8563T", pkg:"SOIC-8", qty:1, sheet:"Sheet 2", status:"v7", note:"RTC 实时时钟 (I2C 0x51, ~INT=GPIO2)" },
+  { ref:"U1", val:"RT9080-33GJ5", pkg:"TSOT-23-5", qty:1, sheet:"Sheet 1", status:"v7", note:"3.3V/600mA 超低 Iq (2µA) 主 LDO" },
+  { ref:"U11", val:"TP4056", pkg:"SOP-8-PP", qty:1, sheet:"Sheet 1", status:"v7", note:"单节锂电充电管理 (R9 改为 2.4kΩ≈500mA)" },
+  { ref:"U4", val:"USBLC6-2P6", pkg:"SOT-666", qty:1, sheet:"Sheet 1", status:"v7", note:"USB D+/D- ESD 保护，直连 ESP32-S3 GPIO19/20" },
+  { ref:"U10", val:"THD0515-34CL-SN", pkg:"FPC 34P 0.5mm", qty:1, sheet:"Sheet 3", status:"v7", note:"唯一屏座，适配 ED060KC1 / ED060KD1" },
+  { ref:"J1", val:"TYPE-C-31-M-12 (16P)", pkg:"USB-C SMD", qty:1, sheet:"Sheet 1", status:"v7", note:"原生 USB-C：充电 + 烧录 + USB U盘导书" },
+  { ref:"J5", val:"PH2.0 / SH1.25 2P", pkg:"2-Pin", qty:1, sheet:"Sheet 1", status:"v7", note:"锂电池接口 (2000~2500mAh 软包)" },
+  { ref:"J_SD", val:"THD2528-11SD-GF", pkg:"MicroSD SMD", qty:1, sheet:"Sheet 4", status:"new", note:"自弹式 TF 卡座 (带 CD 插拔检测脚)" },
+  { ref:"J_DBG", val:"2×6 双排针 12P", pkg:"2.54 / 2.0mm", qty:1, sheet:"Sheet 4", status:"new", note:"8 路调试/扩展信号 (UART0/I2C/IO3/EXT_IO/BOOT/EN) + 4 电源地" },
+
+  // Transistors, Diodes, Inductors, Crystal, NTC, LEDs
+  { ref:"Q1, Q2", val:"AO3401A (P-MOS)", pkg:"SOT-23", qty:2, sheet:"Sheet 1/4", status:"new", note:"Q1: 电池/USB 电源路径切换；Q2: TF 卡 3.3V_SD 休眠断电开关" },
+  { ref:"L1", val:"4.7µH (Isat≥1.5A)", pkg:"SMD 4×4", qty:1, sheet:"Sheet 3", status:"v7", note:"TPS651851 负压反相 Buck-Boost 电感 (VN_SW→GND)" },
+  { ref:"L2", val:"2.2µH (Isat≥2.0A)", pkg:"SMD 4×4", qty:1, sheet:"Sheet 3", status:"v7", note:"TPS651851 正压 Boost 电感 (VIN→VB_SW)" },
+  { ref:"D1~D7", val:"MBR0540 (40V/0.5A)", pkg:"SOD-123", qty:7, sheet:"Sheet 1/3", status:"v7", note:"D1~D6: TPS651851 整流/电荷泵；D7: VBUS→VIN 电源路径" },
+  { ref:"D10", val:"1N5817 / SS14", pkg:"SOD-123/SMA", qty:1, sheet:"Sheet 1", status:"v7", note:"VBUS→TP4056 防倒灌降压肖特基" },
+  { ref:"D_CHRG, D_STDBY", val:"RB521S-30", pkg:"SOD-523", qty:2, sheet:"Sheet 1", status:"new", note:"隔离 TP4056 ~CHRG/~STDBY 给 U13 读状态，防 5V 倒灌" },
+  { ref:"LED1", val:"红/绿双色共阳 LED", pkg:"0603-3P/4P", qty:1, sheet:"Sheet 1", status:"mod", note:"硬件状态灯：充电红/充满绿，电池待机 0µA 漏电" },
+  { ref:"LED2", val:"单色贴片 LED (蓝/白)", pkg:"0603", qty:1, sheet:"Sheet 1", status:"new", note:"软件状态灯：GPIO46 经 1.5kΩ 高电平点亮 (Early-Boot 可用)" },
+  { ref:"Y1", val:"32.768kHz (±20ppm, 12.5pF)", pkg:"3215-2P", qty:1, sheet:"Sheet 2", status:"v7", note:"PCF8563T RTC 晶振" },
+  { ref:"TH1", val:"10kΩ / B=3380K NTC", pkg:"0603", qty:1, sheet:"Sheet 3", status:"v7", note:"TPS651851 环境/屏温采样热敏电阻 (靠屏座)" },
+
+  // Switches
+  { ref:"SW_PWR", val:"侧按/顶按微动开关", pkg:"SMD", qty:1, sheet:"Sheet 2", status:"new", note:"电源/休眠唤醒键 [必焊]，直连 RTC GPIO21" },
+  { ref:"SW1,2,5,6", val:"贴片轻触按键", pkg:"SMD 4×4/3×6", qty:4, sheet:"Sheet 5", status:"new", note:"必焊基础键：UP / DOWN / OK / BACK" },
+  { ref:"SW3,4,7,8,9", val:"贴片轻触按键 (选焊)", pkg:"SMD 4×4/3×6", qty:5, sheet:"Sheet 5", status:"opt", note:"选焊键 (DNP可空贴)：LEFT / RIGHT / MENU / AUX1 / AUX2" },
+  { ref:"SW_RST, SW_BOOT", val:"超小贴片微动", pkg:"3×4mm SMD", qty:2, sheet:"Sheet 2", status:"new", note:"工程复位键 (EN) 与下载键 (GPIO0)" },
+
+  // Resistors
+  { ref:"R2, R7", val:"5.1kΩ 1%", pkg:"0402/0603", qty:2, sheet:"Sheet 1", status:"v7", note:"USB-C CC1 / CC2 下拉识别电阻" },
+  { ref:"R3, R8", val:"1kΩ", pkg:"0402/0603", qty:2, sheet:"Sheet 1", status:"v7", note:"LED1 双色硬件充电灯限流电阻" },
+  { ref:"R9", val:"2.4kΩ 1% (原6.8k)", pkg:"0402/0603", qty:1, sheet:"Sheet 1", status:"mod", note:"TP4056 充电电流设定：I=1200/2.4k ≈ 500mA" },
+  { ref:"R4, R6", val:"4.7kΩ (原10k)", pkg:"0402/0603", qty:2, sheet:"Sheet 2", status:"mod", note:"I2C SDA/SCL 上拉电阻 (适配 4 芯片 + 外部排针 400kHz)" },
+  { ref:"R5", val:"0Ω", pkg:"0402/0603", qty:1, sheet:"Sheet 5", status:"v7", note:"U2 (PCA9535 #1) A0 接地设地址 0x20" },
+  { ref:"R_BRD", val:"0Ω (默认 DNP 空贴)", pkg:"0402", qty:1, sheet:"Sheet 5", status:"opt", note:"可选把 U10.31 BORDER 接到 U2 IO0_0" },
+  { ref:"R10, R15", val:"10kΩ", pkg:"0402/0603", qty:2, sheet:"Sheet 2", status:"v7", note:"EN 复位上拉 (R10) 与 GPIO0 BOOT 上拉 (R15)" },
+  { ref:"R14, R16, R32, R33", val:"10kΩ", pkg:"0402/0603", qty:4, sheet:"Sheet 2/5", status:"v7", note:"PWR_GOOD / TPS_nINT / RTC_INT / U2_nINT 上拉" },
+  { ref:"R_PWR, R_INT2, R_A0_2", val:"10kΩ", pkg:"0402", qty:3, sheet:"Sheet 2/5", status:"new", note:"BTN_PWR 上拉 / U13 ~INT 上拉 / U13 A0 上拉 (0x21)" },
+  { ref:"R_LED2, R_LED2_PD", val:"1.5kΩ / 10kΩ", pkg:"0402", qty:2, sheet:"Sheet 1", status:"new", note:"LED2 限流 1.5kΩ；GPIO46 下拉 10kΩ 保证上电 Strapping 为低" },
+  { ref:"R18", val:"43kΩ 1%", pkg:"0402/0603", qty:1, sheet:"Sheet 3", status:"v7", note:"TPS651851 TS 引脚 NTC 线性化并联偏置电阻" },
+  { ref:"R19, R23", val:"1MΩ 1%", pkg:"0402/0603", qty:2, sheet:"Sheet 3", status:"v7", note:"VEE (-20V) 与 VDDH (+22V) 反馈上分压电阻" },
+  { ref:"R20, R24", val:"52.3kΩ 1% / 47.5kΩ 1%", pkg:"0402/0603", qty:2, sheet:"Sheet 3", status:"v7", note:"R20 设定 -20V；R24 设定 +22V (需 1% 精度)" },
+  { ref:"R21, R22", val:"680kΩ 1% / 150kΩ 1%", pkg:"0402/0603", qty:2, sheet:"Sheet 1", status:"v7", note:"VBAT_ADC 电量分压 (仅 5µA 漏电，连 GPIO1)" },
+  { ref:"R26~R29", val:"47kΩ", pkg:"0402/0603", qty:4, sheet:"Sheet 3", status:"v7", note:"+22V / -15V / -20V / +15V 关机泄放电阻" },
+  { ref:"R30, R31", val:"100kΩ", pkg:"0402/0603", qty:2, sheet:"Sheet 1/3", status:"v7", note:"R30: VCOM 泄放；R31: Q1 栅极 VBUS 下拉" },
+  { ref:"R_SD_G, R_SDCD, R_CHRG, R_STDBY", val:"100kΩ", pkg:"0402", qty:4, sheet:"Sheet 1/4", status:"new", note:"Q2 栅极默认关断上拉 / SD_CD 上拉 / 充电检测上拉" },
+  { ref:"R_PU1 ~ R_PU9", val:"100kΩ (或 2×4排阻+1)", pkg:"0402/0603×4", qty:9, sheet:"Sheet 5", status:"new", note:"⚠️ 必加！PCA9535 无内置上拉，防止按键及空焊脚悬空" },
+  { ref:"R_SD0 ~ R_SD4", val:"47kΩ", pkg:"0402", qty:5, sheet:"Sheet 4", status:"new", note:"SD_D0~D3 + SD_CMD 上拉至 3.3V_SD (严禁接常电3.3V)" },
+  { ref:"R_SDCLK", val:"22Ω", pkg:"0402", qty:1, sheet:"Sheet 4", status:"new", note:"SD_CLK 串联源端阻抗匹配阻尼电阻" },
+
+  // Capacitors
+  { ref:"C17", val:"100µF / 6.3V (钽/MLCC)", pkg:"0805/1206", qty:1, sheet:"Sheet 1", status:"v7", note:"3.3V 主轨大电容，吸收 ESP32-S3 WiFi+SD 瞬时峰值" },
+  { ref:"C6, C10", val:"22µF / 10V X5R", pkg:"0805", qty:2, sheet:"Sheet 3", status:"v7", note:"TPS651851 VIN / VIN_P 功率输入大退耦" },
+  { ref:"C2,C3,C9,C12,C16,C19,C32,C_SD1", val:"10µF / 10V X5R", pkg:"0603", qty:8, sheet:"Sheet 1/3/4", status:"v7", note:"LDO 输入输出 / BAT+ / VIN / EPD_VDD / 3.3V_SD 退耦" },
+  { ref:"C1,C4,C5,C7,C8,C11,C24,C26,C28,C31", val:"4.7µF / 25V X5R", pkg:"0603/0805", qty:10, sheet:"Sheet 3", status:"v7", note:"TPS651851 VNEG_IN(×3)/VB(×2)/±15V/VCOM/VREF/INT_LDO" },
+  { ref:"C27, C33", val:"2.2µF / 50V X7R", pkg:"0805", qty:2, sheet:"Sheet 3", status:"v7", note:"-20V (C27) 与 +22V (C33) 主输出储能电容 (耐压≥50V)" },
+  { ref:"C34, C36", val:"1µF / 50V X7R", pkg:"0603/0805", qty:2, sheet:"Sheet 3", status:"v7", note:"34-pin 屏座 U10 就近 +22V / -20V 滤波" },
+  { ref:"C35, C37, C38", val:"1µF / 25V X7R", pkg:"0603", qty:3, sheet:"Sheet 3", status:"v7", note:"34-pin 屏座 U10 就近 -15V / +15V / VCOM 滤波" },
+  { ref:"C18", val:"1µF / 10V", pkg:"0402/0603", qty:1, sheet:"Sheet 1", status:"v7", note:"ESP32-S3 3V3 就近去耦" },
+  { ref:"C15,C22,C23,C29,C30,C39,C40,C_U13,C_SD2", val:"100nF / 25V~50V", pkg:"0402/0603", qty:9, sheet:"All", status:"v7", note:"EN复位/BAT/ADC/电荷泵(C29,C30需50V)/各IC电源去耦" },
+  { ref:"C_PWR, C_SW1~C_SW9", val:"100nF / 16V", pkg:"0402", qty:10, sheet:"Sheet 2/5", status:"new", note:"全部 10 路按键硬件 RC 消抖电容 (选焊键对应电容可空贴)" },
+  { ref:"C20, C25", val:"10nF / 50V X7R", pkg:"0603", qty:2, sheet:"Sheet 3", status:"v7", note:"TPS651851 VEE_DRV 与 VDDH_DRV 电荷泵飞电容" },
+  { ref:"C21, C41", val:"12pF / 50V C0G", pkg:"0402/0603", qty:2, sheet:"Sheet 2", status:"v7", note:"32.768kHz 晶振匹配电容" },
+  { ref:"TP1~TP5", val:"1mm 圆形测试点", pkg:"SMD Pad", qty:5, sheet:"Sheet 3", status:"v7", note:"+22V / -15V / -20V / +15V / VCOM 调测点" }
+];
+
+/* ============================================================================
+ * 2. EDA VECTOR SYMBOL PRIMITIVES ENGINE (SVG)
+ * ============================================================================ */
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, txt = null) => {
+  const n = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (txt !== null) n.textContent = txt;
+  return n;
+};
+
+let CUR_G = null;
+const SHEET_NETS = {}; // net -> [{sheet, desc}]
+
+function addNetRef(sheet, net, desc) {
+  if (!net || net === "NC") return;
+  if (!SHEET_NETS[net]) SHEET_NETS[net] = [];
+  SHEET_NETS[net].push({ sheet, desc });
+}
+
+const EDA = {
+  box(x, y, w, h, title, sub = "") {
+    const g = el("g");
+    g.appendChild(el("rect", { x, y, width: w, height: h, rx: 8, fill: "none", stroke: "var(--border)", "stroke-width": 1.4, "stroke-dasharray": "6 4" }));
+    g.appendChild(el("rect", { x, y, width: w, height: 32, rx: 8, fill: "var(--accent-soft)", opacity: 0.7 }));
+    g.appendChild(el("text", { x: x + 12, y: y + 20, "font-size": 13, "font-weight": 700, fill: "var(--text)" }, title));
+    if (sub) g.appendChild(el("text", { x: x + w - 12, y: y + 20, "font-size": 10.5, "text-anchor": "end", fill: "var(--muted)" }, sub));
+    CUR_G.appendChild(g);
+  },
+
+  wire(pts, net = "", opt = false) {
+    const d = pts.map((p, i) => (i === 0 ? "M" : "L") + p[0] + "," + p[1]).join(" ");
+    CUR_G.appendChild(el("path", {
+      d, fill: "none", stroke: opt ? "var(--opt)" : "var(--wire)", "stroke-width": 1.7,
+      "stroke-dasharray": opt ? "4 3" : "none",
+      "data-net": net, class: "sch-wire"
+    }));
+  },
+
+  dot(x, y, net = "") {
+    CUR_G.appendChild(el("circle", { cx: x, cy: y, r: 3, fill: "var(--wire)", "data-net": net, class: "sch-wire" }));
+  },
+
+  gnd(x, y) {
+    const g = el("g", { class: "net-el", "data-net": "GND" });
+    g.appendChild(el("line", { x1: x, y1: y, x2: x, y2: y + 10, stroke: "var(--gnd)", "stroke-width": 1.6 }));
+    g.appendChild(el("line", { x1: x - 9, y1: y + 10, x2: x + 9, y2: y + 10, stroke: "var(--gnd)", "stroke-width": 1.8 }));
+    g.appendChild(el("line", { x1: x - 6, y1: y + 14, x2: x + 6, y2: y + 14, stroke: "var(--gnd)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x - 3, y1: y + 18, x2: x + 3, y2: y + 18, stroke: "var(--gnd)", "stroke-width": 1.3 }));
+    CUR_G.appendChild(g);
+  },
+
+  pwr(x, y, label, dir = "up") {
+    const g = el("g", { class: "net-el", "data-net": label });
+    const dy = dir === "up" ? -12 : 12;
+    g.appendChild(el("line", { x1: x, y1: y, x2: x, y2: y + dy, stroke: "var(--pwr)", "stroke-width": 1.7 }));
+    g.appendChild(el("line", { x1: x - 10, y1: y + dy, x2: x + 10, y2: y + dy, stroke: "var(--pwr)", "stroke-width": 2.2 }));
+    g.appendChild(el("text", {
+      x, y: dir === "up" ? y + dy - 5 : y + dy + 13,
+      "text-anchor": "middle", "font-size": 10.5, "font-weight": 700,
+      "font-family": "ui-monospace,Consolas,monospace", fill: "var(--pwr)"
+    }, label));
+    g.addEventListener("click", (e) => { e.stopPropagation(); highlightNet(label); });
+    CUR_G.appendChild(g);
+  },
+
+  netTag(x, y, net, side = "right", opt = false) {
+    const w = Math.max(52, net.length * 6.8 + 14);
+    const rx = side === "right" ? x : x - w;
+    const isPwr = ["VBUS","BAT+","VIN","3.3V","3.3V_SD","EPD_VDD","+22V","-20V","+15V","-15V","VNEG_IN","EP_VCOM"].includes(net);
+    const g = el("g", { class: "net-el", "data-net": net });
+    g.appendChild(el("rect", {
+      x: rx, y: y - 9, width: w, height: 18, rx: 3,
+      fill: isPwr ? "rgba(200,30,30,0.10)" : "var(--tag-bg)",
+      stroke: isPwr ? "var(--pwr)" : (opt ? "var(--opt)" : "var(--tag-border)"),
+      "stroke-width": 1.1, "stroke-dasharray": opt ? "3 2" : "none"
+    }));
+    g.appendChild(el("text", {
+      x: rx + w / 2, y: y + 3.5, "text-anchor": "middle",
+      "font-size": 10, "font-weight": 600, "font-family": "ui-monospace,Consolas,monospace",
+      fill: isPwr ? "var(--pwr)" : "var(--tag-text)"
+    }, net));
+    g.addEventListener("click", (e) => { e.stopPropagation(); highlightNet(net); });
+    CUR_G.appendChild(g);
+  },
+
+  // Horizontal Resistor: pins at (x-24, y) and (x+24, y)
+  resH(x, y, ref, val, opt = false) {
+    const g = el("g");
+    const st = opt ? "var(--opt)" : "var(--sym-stroke)";
+    g.appendChild(el("line", { x1: x - 24, y1: y, x2: x - 14, y2: y, stroke: st, "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x + 14, y1: y, x2: x + 24, y2: y, stroke: st, "stroke-width": 1.5 }));
+    g.appendChild(el("rect", { x: x - 14, y: y - 5.5, width: 28, height: 11, fill: "var(--ic-fill)", stroke: st, "stroke-width": 1.5, "stroke-dasharray": opt ? "3 2" : "none" }));
+    g.appendChild(el("text", { x, y: y - 9, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "var(--ref-text)" }, ref));
+    g.appendChild(el("text", { x, y: y + 17, "text-anchor": "middle", "font-size": 9.5, "font-family": "ui-monospace,monospace", fill: "var(--val-text)" }, val));
+    CUR_G.appendChild(g);
+  },
+
+  // Vertical Resistor: pins at (x, y-24) and (x, y+24)
+  resV(x, y, ref, val, labelSide = "right", opt = false) {
+    const g = el("g");
+    const st = opt ? "var(--opt)" : "var(--sym-stroke)";
+    g.appendChild(el("line", { x1: x, y1: y - 24, x2: x, y2: y - 14, stroke: st, "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x, y1: y + 14, x2: x, y2: y + 24, stroke: st, "stroke-width": 1.5 }));
+    g.appendChild(el("rect", { x: x - 5.5, y: y - 14, width: 11, height: 28, fill: "var(--ic-fill)", stroke: st, "stroke-width": 1.5, "stroke-dasharray": opt ? "3 2" : "none" }));
+    const lx = labelSide === "right" ? x + 9 : x - 9;
+    const anc = labelSide === "right" ? "start" : "end";
+    g.appendChild(el("text", { x: lx, y: y - 2, "text-anchor": anc, "font-size": 10, "font-weight": 700, fill: "var(--ref-text)" }, ref));
+    g.appendChild(el("text", { x: lx, y: y + 10, "text-anchor": anc, "font-size": 9.5, "font-family": "ui-monospace,monospace", fill: "var(--val-text)" }, val));
+    CUR_G.appendChild(g);
+  },
+
+  // Vertical Capacitor: pins at (x, y-20) and (x, y+20)
+  capV(x, y, ref, val, labelSide = "right", opt = false) {
+    const g = el("g");
+    const st = opt ? "var(--opt)" : "var(--sym-stroke)";
+    g.appendChild(el("line", { x1: x, y1: y - 20, x2: x, y2: y - 3.5, stroke: st, "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x, y1: y + 3.5, x2: x, y2: y + 20, stroke: st, "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x - 9, y1: y - 3.5, x2: x + 9, y2: y - 3.5, stroke: st, "stroke-width": 2.1 }));
+    g.appendChild(el("line", { x1: x - 9, y1: y + 3.5, x2: x + 9, y2: y + 3.5, stroke: st, "stroke-width": 2.1 }));
+    const lx = labelSide === "right" ? x + 12 : x - 12;
+    const anc = labelSide === "right" ? "start" : "end";
+    g.appendChild(el("text", { x: lx, y: y - 2, "text-anchor": anc, "font-size": 10, "font-weight": 700, fill: "var(--ref-text)" }, ref));
+    g.appendChild(el("text", { x: lx, y: y + 10, "text-anchor": anc, "font-size": 9.5, "font-family": "ui-monospace,monospace", fill: "var(--val-text)" }, val));
+    CUR_G.appendChild(g);
+  },
+
+  // Horizontal Capacitor: pins at (x-20, y) and (x+20, y)
+  capH(x, y, ref, val) {
+    const g = el("g");
+    g.appendChild(el("line", { x1: x - 20, y1: y, x2: x - 3.5, y2: y, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x + 3.5, y1: y, x2: x + 20, y2: y, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x - 3.5, y1: y - 9, x2: x - 3.5, y2: y + 9, stroke: "var(--sym-stroke)", "stroke-width": 2.1 }));
+    g.appendChild(el("line", { x1: x + 3.5, y1: y - 9, x2: x + 3.5, y2: y + 9, stroke: "var(--sym-stroke)", "stroke-width": 2.1 }));
+    g.appendChild(el("text", { x, y: y - 12, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "var(--ref-text)" }, ref));
+    g.appendChild(el("text", { x, y: y + 20, "text-anchor": "middle", "font-size": 9.5, "font-family": "ui-monospace,monospace", fill: "var(--val-text)" }, val));
+    CUR_G.appendChild(g);
+  },
+
+  // Horizontal Inductor: pins at (x-26, y) and (x+26, y)
+  indH(x, y, ref, val) {
+    const g = el("g");
+    g.appendChild(el("line", { x1: x - 26, y1: y, x2: x - 18, y2: y, stroke: "var(--sym-stroke)", "stroke-width": 1.6 }));
+    g.appendChild(el("line", { x1: x + 18, y1: y, x2: x + 26, y2: y, stroke: "var(--sym-stroke)", "stroke-width": 1.6 }));
+    g.appendChild(el("path", {
+      d: `M ${x-18},${y} A 4.5,6 0 0,1 ${x-9},${y} A 4.5,6 0 0,1 ${x},${y} A 4.5,6 0 0,1 ${x+9},${y} A 4.5,6 0 0,1 ${x+18},${y}`,
+      fill: "none", stroke: "var(--sym-stroke)", "stroke-width": 1.7
+    }));
+    g.appendChild(el("text", { x, y: y - 11, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "var(--ref-text)" }, ref));
+    g.appendChild(el("text", { x, y: y + 15, "text-anchor": "middle", "font-size": 9.5, "font-family": "ui-monospace,monospace", fill: "var(--val-text)" }, val));
+    CUR_G.appendChild(g);
+  },
+
+  // Horizontal Schottky Diode: pins at (x-22, y) and (x+22, y); dir='R' means anode left, cathode right
+  diodeH(x, y, ref, val, dir = "R", schottky = true) {
+    const g = el("g");
+    g.appendChild(el("line", { x1: x - 22, y1: y, x2: x + 22, y2: y, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    const poly = dir === "R"
+      ? `${x-8},${y-7} ${x-8},${y+7} ${x+8},${y}`
+      : `${x+8},${y-7} ${x+8},${y+7} ${x-8},${y}`;
+    const barX = dir === "R" ? x + 8 : x - 8;
+    g.appendChild(el("polygon", { points: poly, fill: "var(--ic-fill)", stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: barX, y1: y - 7, x2: barX, y2: y + 7, stroke: "var(--sym-stroke)", "stroke-width": 1.8 }));
+    if (schottky) {
+      g.appendChild(el("line", { x1: barX, y1: y - 7, x2: barX + (dir==="R"?3:-3), y2: y - 7, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+      g.appendChild(el("line", { x1: barX, y1: y + 7, x2: barX + (dir==="R"?-3:3), y2: y + 7, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    }
+    g.appendChild(el("text", { x, y: y - 11, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "var(--ref-text)" }, ref));
+    g.appendChild(el("text", { x, y: y + 18, "text-anchor": "middle", "font-size": 9, "font-family": "ui-monospace,monospace", fill: "var(--val-text)" }, val));
+    CUR_G.appendChild(g);
+  },
+
+  // Vertical LED: pins at (x, y-20) anode and (x, y+20) cathode
+  ledV(x, y, ref, val, color = "#ef4444", labelSide = "right") {
+    const g = el("g");
+    g.appendChild(el("line", { x1: x, y1: y - 20, x2: x, y2: y + 20, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("polygon", { points: `${x-7},${y-7} ${x+7},${y-7} ${x},${y+7}`, fill: color, "fill-opacity": 0.35, stroke: color, "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x - 7, y1: y + 7, x2: x + 7, y2: y + 7, stroke: color, "stroke-width": 1.8 }));
+    g.appendChild(el("path", { d: `M ${x+8},${y-3} L ${x+15},${y+3} M ${x+8},${y+2} L ${x+15},${y+8}`, stroke: color, "stroke-width": 1.2 }));
+    const lx = labelSide === "right" ? x + 19 : x - 14;
+    const anc = labelSide === "right" ? "start" : "end";
+    g.appendChild(el("text", { x: lx, y: y - 2, "text-anchor": anc, "font-size": 10, "font-weight": 700, fill: "var(--ref-text)" }, ref));
+    g.appendChild(el("text", { x: lx, y: y + 10, "text-anchor": anc, "font-size": 9.5, fill: color, "font-weight": 600 }, val));
+    CUR_G.appendChild(g);
+  },
+
+  // P-Channel MOSFET (AO3401A): flipSD=true for Q1 power-path (D=left BAT+, S=right VIN)
+  pmos(x, y, ref, val, flipSD = false) {
+    const g = el("g");
+    g.appendChild(el("circle", { cx: x, cy: y, r: 17, fill: "var(--ic-fill)", stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x - 10, y1: y + 5, x2: x + 10, y2: y + 5, stroke: "var(--sym-stroke)", "stroke-width": 1.8 }));
+    g.appendChild(el("line", { x1: x - 10, y1: y + 1, x2: x + 10, y2: y + 1, stroke: "var(--sym-stroke)", "stroke-width": 1.4 }));
+    g.appendChild(el("line", { x1: x - 24, y1: y - 10, x2: x - 8, y2: y - 10, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x - 8, y1: y - 10, x2: x - 8, y2: y + 1, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x + 24, y1: y - 10, x2: x + 8, y2: y - 10, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x + 8, y1: y - 10, x2: x + 8, y2: y + 1, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x, y1: y + 5, x2: x, y2: y + 24, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("text", { x: x - 15, y: y - 14, "font-size": 8.5, fill: "var(--muted)" }, flipSD ? "D" : "S"));
+    g.appendChild(el("text", { x: x + 11, y: y - 14, "font-size": 8.5, fill: "var(--muted)" }, flipSD ? "S" : "D"));
+    g.appendChild(el("text", { x: x + 5, y: y + 23, "font-size": 8.5, fill: "var(--muted)" }, "G"));
+    g.appendChild(el("text", { x, y: y - 22, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "var(--ref-text)" }, ref));
+    g.appendChild(el("text", { x, y: y - 33, "text-anchor": "middle", "font-size": 9.5, "font-family": "ui-monospace,monospace", fill: "var(--val-text)" }, val));
+    CUR_G.appendChild(g);
+  },
+
+  // Tactile Switch Horizontal: pins at (x-20, y) and (x+20, y)
+  swH(x, y, ref, label, opt = false) {
+    const g = el("g");
+    const st = opt ? "var(--opt)" : "var(--sym-stroke)";
+    g.appendChild(el("line", { x1: x - 20, y1: y, x2: x - 9, y2: y, stroke: st, "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x + 9, y1: y, x2: x + 20, y2: y, stroke: st, "stroke-width": 1.5 }));
+    g.appendChild(el("circle", { cx: x - 9, cy: y, r: 2.3, fill: "var(--ic-fill)", stroke: st, "stroke-width": 1.4 }));
+    g.appendChild(el("circle", { cx: x + 9, cy: y, r: 2.3, fill: "var(--ic-fill)", stroke: st, "stroke-width": 1.4 }));
+    g.appendChild(el("line", { x1: x - 8, y1: y - 1, x2: x + 8, y2: y - 8, stroke: st, "stroke-width": 1.7, "stroke-dasharray": opt ? "3 2" : "none" }));
+    g.appendChild(el("line", { x1: x, y1: y - 13, x2: x, y2: y - 5, stroke: st, "stroke-width": 1.2 }));
+    g.appendChild(el("line", { x1: x - 5, y1: y - 13, x2: x + 5, y2: y - 13, stroke: st, "stroke-width": 1.5 }));
+    g.appendChild(el("text", { x, y: y - 17, "text-anchor": "middle", "font-size": 9.5, "font-weight": 700, fill: opt ? "var(--muted)" : "var(--ref-text)" }, ref));
+    g.appendChild(el("text", { x, y: y + 14, "text-anchor": "middle", "font-size": 9, fill: opt ? "var(--muted)" : "var(--val-text)" }, label));
+    CUR_G.appendChild(g);
+  },
+
+  // Crystal Horizontal: pins at (x-20, y) and (x+20, y)
+  xtalH(x, y, ref, val) {
+    const g = el("g");
+    g.appendChild(el("line", { x1: x - 20, y1: y, x2: x - 8, y2: y, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x + 8, y1: y, x2: x + 20, y2: y, stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("line", { x1: x - 8, y1: y - 9, x2: x - 8, y2: y + 9, stroke: "var(--sym-stroke)", "stroke-width": 1.6 }));
+    g.appendChild(el("line", { x1: x + 8, y1: y - 9, x2: x + 8, y2: y + 9, stroke: "var(--sym-stroke)", "stroke-width": 1.6 }));
+    g.appendChild(el("rect", { x: x - 4, y: y - 8, width: 8, height: 16, fill: "var(--ic-fill)", stroke: "var(--sym-stroke)", "stroke-width": 1.5 }));
+    g.appendChild(el("text", { x, y: y - 13, "text-anchor": "middle", "font-size": 10, "font-weight": 700, fill: "var(--ref-text)" }, ref));
+    g.appendChild(el("text", { x, y: y + 20, "text-anchor": "middle", "font-size": 9.5, "font-family": "ui-monospace,monospace", fill: "var(--val-text)" }, val));
+    CUR_G.appendChild(g);
+  },
+
+  // Test Point
+  tp(x, y, ref, net) {
+    const g = el("g", { class: "net-el", "data-net": net });
+    g.appendChild(el("circle", { cx: x, cy: y, r: 5, fill: "var(--ic-fill)", stroke: "var(--pwr)", "stroke-width": 1.6 }));
+    g.appendChild(el("text", { x: x + 8, y: y + 3.5, "font-size": 9.5, "font-weight": 700, fill: "var(--pwr)" }, ref));
+    g.addEventListener("click", (e) => { e.stopPropagation(); highlightNet(net); });
+    CUR_G.appendChild(g);
+  },
+
+  // Generic IC Symbol with Left/Right Pins; returns map of pinKey -> {x, y}
+  ic(x, y, w, h, ref, val, leftPins = [], rightPins = []) {
+    const g = el("g");
+    g.appendChild(el("rect", { x, y, width: w, height: h, rx: 3, fill: "var(--ic-fill)", stroke: "var(--ic-stroke)", "stroke-width": 1.8 }));
+    g.appendChild(el("rect", { x, y, width: w, height: 34, rx: 3, fill: "var(--ic-stroke)", opacity: 0.12 }));
+    g.appendChild(el("line", { x1: x, y1: y + 34, x2: x + w, y2: y + 34, stroke: "var(--ic-stroke)", "stroke-width": 1 }));
+    g.appendChild(el("text", { x: x + 9, y: y + 15, "font-size": 12.5, "font-weight": 700, fill: "var(--ic-stroke)" }, ref));
+    g.appendChild(el("text", { x: x + 9, y: y + 29, "font-size": 10, "font-family": "ui-monospace,monospace", fill: "var(--muted)" }, val));
+
+    const pts = {};
+    const usable = h - 46;
+    const drawSide = (pins, side) => {
+      if (!pins.length) return;
+      const step = Math.min(26, usable / Math.max(pins.length, 1));
+      const y0 = y + 44 + (usable - step * (pins.length - 1)) / 2;
+      pins.forEach((p, i) => {
+        const py = y0 + i * step;
+        const isL = side === "L";
+        const px0 = isL ? x : x + w;
+        const px1 = isL ? x - 22 : x + w + 22;
+        g.appendChild(el("line", {
+          x1: px0, y1: py, x2: px1, y2: py,
+          stroke: p.warn ? "var(--warn-border)" : "var(--wire)", "stroke-width": 1.6,
+          "data-net": p.net || "", class: "sch-wire"
+        }));
+        g.appendChild(el("circle", { cx: px0, cy: py, r: 2.3, fill: p.warn ? "var(--warn-border)" : "var(--ic-stroke)" }));
+        g.appendChild(el("text", {
+          x: isL ? px0 - 4 : px0 + 4, y: py - 3.5, "font-size": 9,
+          "text-anchor": isL ? "end" : "start", fill: "var(--muted)", "font-family": "ui-monospace,monospace"
+        }, p.p));
+        g.appendChild(el("text", {
+          x: isL ? px0 + 6 : px0 - 6, y: py + 3.5, "font-size": 10.5,
+          "text-anchor": isL ? "start" : "end",
+          fill: p.warn ? "var(--warn-text)" : "var(--text)",
+          "font-weight": p.warn ? 700 : 500, "font-family": "ui-monospace,monospace"
+        }, p.name));
+        if (p.tag && p.net) {
+          EDA.netTag(px1, py, p.net, isL ? "left" : "right", !!p.opt);
+        }
+        pts[p.key || p.name] = { x: px1, y: py };
+      });
+    };
+    drawSide(leftPins, "L");
+    drawSide(rightPins, "R");
+    CUR_G.appendChild(g);
+    return pts;
+  },
+
+  note(x, y, w, h, title, lines, warn = false) {
+    const g = el("g");
+    g.appendChild(el("rect", {
+      x, y, width: w, height: h, rx: 6,
+      fill: warn ? "var(--warn-bg)" : "var(--accent-soft)",
+      stroke: warn ? "var(--warn-border)" : "var(--tag-border)", "stroke-width": 1.3
+    }));
+    g.appendChild(el("text", { x: x + 10, y: y + 19, "font-size": 11.5, "font-weight": 700, fill: warn ? "var(--warn-text)" : "var(--text)" }, title));
+    lines.forEach((ln, i) => {
+      g.appendChild(el("text", { x: x + 10, y: y + 38 + i * 17, "font-size": 10.5, "font-family": "ui-monospace,monospace", fill: warn ? "var(--warn-text)" : "var(--muted)" }, ln));
+    });
+    CUR_G.appendChild(g);
+  }
+};
+
+/* ============================================================================
+ * 3. FIVE COMPLETE COMPONENT-LEVEL SCHEMATIC SHEETS
+ * ============================================================================ */
+function drawSheet1() {
+  // 1A: USB-C + ESD + CC Resistors
+  EDA.box(30, 30, 790, 330, "1A. 原生 USB-C (J1) + CC 识别电阻 (R2/R7) + ESD 保护 (U4)", "已砍掉 CH340C / XC6206 / Q3 Q4");
+  const j1 = EDA.ic(120, 95, 195, 220, "J1", "USB-C 16P (TYPE-C-31)", [
+    { p:"A1/B12", name:"GND / SHLD", key:"GND" }
+  ], [
+    { p:"A4/B4", name:"VBUS", key:"VBUS" },
+    { p:"A6/B6", name:"D+", key:"DP" },
+    { p:"A7/B7", name:"D-", key:"DM" },
+    { p:"A5", name:"CC1", key:"CC1" },
+    { p:"B5", name:"CC2", key:"CC2" }
+  ]);
+  EDA.wire([[j1.GND.x, j1.GND.y], [j1.GND.x - 16, j1.GND.y], [j1.GND.x - 16, j1.GND.y + 20]], "GND");
+  EDA.gnd(j1.GND.x - 16, j1.GND.y + 20);
+
+  // CC1 / CC2 5.1k to GND
+  EDA.wire([[j1.CC1.x, j1.CC1.y], [385, j1.CC1.y]]);
+  EDA.resH(409, j1.CC1.y, "R7", "5.1k 1%");
+  EDA.wire([[433, j1.CC1.y], [455, j1.CC1.y], [455, j1.CC2.y + 35]], "GND");
+  EDA.wire([[j1.CC2.x, j1.CC2.y], [385, j1.CC2.y]]);
+  EDA.resH(409, j1.CC2.y, "R2", "5.1k 1%");
+  EDA.wire([[433, j1.CC2.y], [455, j1.CC2.y]], "GND");
+  EDA.dot(455, j1.CC2.y, "GND");
+  EDA.gnd(455, j1.CC2.y + 35);
+
+  // U4 USBLC6-2P6 ESD
+  const u4 = EDA.ic(520, 95, 175, 155, "U4", "USBLC6-2P6 (SOT-666)", [
+    { p:"5", name:"VBUS", key:"VBUS" },
+    { p:"3", name:"I/O2 (D+)", key:"DP_IN" },
+    { p:"1", name:"I/O1 (D-)", key:"DM_IN" },
+    { p:"2", name:"GND", key:"GND" }
+  ], [
+    { p:"4", name:"I/O2→MCU", key:"DP_O", net:"USB_D+", tag:true },
+    { p:"6", name:"I/O1→MCU", key:"DM_O", net:"USB_D-", tag:true }
+  ]);
+  EDA.wire([[j1.VBUS.x, j1.VBUS.y], [u4.VBUS.x, u4.VBUS.y]], "VBUS");
+  EDA.dot(420, j1.VBUS.y, "VBUS");
+  EDA.pwr(420, j1.VBUS.y, "VBUS", "up");
+  EDA.wire([[j1.DP.x, j1.DP.y], [470, j1.DP.y], [470, u4.DP_IN.y], [u4.DP_IN.x, u4.DP_IN.y]], "USB_D+");
+  EDA.wire([[j1.DM.x, j1.DM.y], [485, j1.DM.y], [485, u4.DM_IN.y], [u4.DM_IN.x, u4.DM_IN.y]], "USB_D-");
+  EDA.wire([[u4.GND.x, u4.GND.y], [485, u4.GND.y], [485, u4.GND.y + 24]], "GND");
+  EDA.gnd(485, u4.GND.y + 24);
+
+  // 1B: TP4056 + LED1 Hardware Dual-Color Charge LED + Schottky Isolation
+  EDA.box(850, 30, 840, 490, "1B. 锂电充电 (TP4056 · 500mA) + 硬件状态双色灯 (LED1) + 充电检测防倒灌", "R9=2.4kΩ (~500mA)；LED1 待机 0µA");
+  EDA.pwr(900, 145, "VBUS", "up");
+  EDA.wire([[900, 145], [935, 145]], "VBUS");
+  EDA.diodeH(957, 145, "D10", "1N5817", "R", true);
+  EDA.wire([[979, 145], [1055, 145]]);
+  EDA.dot(1020, 145);
+
+  const u11 = EDA.ic(1077, 100, 195, 225, "U11", "TP4056 (SOP-8-PP)", [
+    { p:"4,8", name:"VCC / CE", key:"VCC" },
+    { p:"2", name:"PROG", key:"PROG" },
+    { p:"1,3", name:"TEMP / GND", key:"GND" }
+  ], [
+    { p:"5", name:"BAT", key:"BAT" },
+    { p:"7", name:"~CHRG", key:"CHRG" },
+    { p:"6", name:"~STDBY", key:"STDBY" }
+  ]);
+  EDA.wire([[1020, 145], [1020, u11.VCC.y], [u11.VCC.x, u11.VCC.y]]);
+  // R9 2.4k PROG
+  EDA.wire([[u11.PROG.x, u11.PROG.y], [1005, u11.PROG.y]]);
+  EDA.resH(981, u11.PROG.y, "R9", "2.4k 1%");
+  EDA.wire([[957, u11.PROG.y], [935, u11.PROG.y], [935, u11.GND.y + 25]], "GND");
+  EDA.wire([[u11.GND.x, u11.GND.y], [935, u11.GND.y]], "GND");
+  EDA.dot(935, u11.GND.y, "GND");
+  EDA.gnd(935, u11.GND.y + 25);
+
+  // BAT+ & J5 & C16/C22
+  EDA.wire([[u11.BAT.x, u11.BAT.y], [1480, u11.BAT.y]], "BAT+");
+  EDA.dot(1340, u11.BAT.y, "BAT+");
+  EDA.capV(1340, u11.BAT.y + 34, "C16", "10µF");
+  EDA.wire([[1340, u11.BAT.y], [1340, u11.BAT.y + 14]], "BAT+");
+  EDA.gnd(1340, u11.BAT.y + 54);
+  EDA.dot(1415, u11.BAT.y, "BAT+");
+  EDA.capV(1415, u11.BAT.y + 34, "C22", "100nF");
+  EDA.wire([[1415, u11.BAT.y], [1415, u11.BAT.y + 14]], "BAT+");
+  EDA.gnd(1415, u11.BAT.y + 54);
+  EDA.pwr(1480, u11.BAT.y, "BAT+", "up");
+  // J5 battery socket
+  const j5 = EDA.ic(1525, 115, 130, 100, "J5", "CONN_BAT 2P", [
+    { p:"2", name:"BAT+", key:"B", net:"BAT+" },
+    { p:"1", name:"GND", key:"G", net:"GND" }
+  ], []);
+  EDA.wire([[1480, u11.BAT.y], [1480, j5.B.y], [j5.B.x, j5.B.y]], "BAT+");
+  EDA.wire([[j5.G.x, j5.G.y], [1490, j5.G.y], [1490, j5.G.y + 22]], "GND");
+  EDA.gnd(1490, j5.G.y + 22);
+
+  // LED1 (Hardware Dual-color Red/Green Common Anode) + R8/R3
+  EDA.wire([[1020, 145], [1020, 355], [1160, 355]]);
+  EDA.dot(1090, 355);
+  EDA.ledV(1090, 385, "LED1-R", "红:充电中", "#dc2626", "left");
+  EDA.wire([[1090, 355], [1090, 365]]);
+  EDA.resV(1090, 435, "R8", "1kΩ", "left");
+  EDA.wire([[1090, 405], [1090, 411]]);
+  EDA.wire([[1090, 459], [1090, 480], [1345, 480], [1345, u11.CHRG.y], [u11.CHRG.x, u11.CHRG.y]]);
+
+  EDA.ledV(1160, 385, "LED1-G", "绿:已充满", "#16a34a", "right");
+  EDA.wire([[1160, 355], [1160, 365]]);
+  EDA.resV(1160, 435, "R3", "1kΩ", "right");
+  EDA.wire([[1160, 405], [1160, 411]]);
+  EDA.wire([[1160, 459], [1160, 495], [1370, 495], [1370, u11.STDBY.y], [u11.STDBY.x, u11.STDBY.y]]);
+
+  // Isolation Schottky Diodes -> U13 CHRG_DET / STDBY_DET
+  EDA.dot(1345, u11.CHRG.y);
+  EDA.wire([[1345, u11.CHRG.y], [1425, u11.CHRG.y]]);
+  EDA.diodeH(1447, u11.CHRG.y, "D_CHRG", "RB521S", "L", true);
+  EDA.wire([[1469, u11.CHRG.y], [1575, u11.CHRG.y]], "CHRG_DET");
+  EDA.dot(1530, u11.CHRG.y, "CHRG_DET");
+  EDA.resV(1530, u11.CHRG.y - 36, "R_CHRG", "100k", "right");
+  EDA.wire([[1530, u11.CHRG.y], [1530, u11.CHRG.y - 12]], "CHRG_DET");
+  EDA.pwr(1530, u11.CHRG.y - 60, "3.3V", "up");
+  EDA.netTag(1575, u11.CHRG.y, "CHRG_DET", "right");
+
+  EDA.dot(1370, u11.STDBY.y);
+  EDA.wire([[1370, u11.STDBY.y], [1425, u11.STDBY.y]]);
+  EDA.diodeH(1447, u11.STDBY.y, "D_STDBY", "RB521S", "L", true);
+  EDA.wire([[1469, u11.STDBY.y], [1575, u11.STDBY.y]], "STDBY_DET");
+  EDA.dot(1530, u11.STDBY.y, "STDBY_DET");
+  EDA.resV(1530, u11.STDBY.y + 38, "R_STDBY", "100k", "right");
+  EDA.wire([[1530, u11.STDBY.y], [1530, u11.STDBY.y + 14]], "STDBY_DET");
+  EDA.pwr(1530, u11.STDBY.y + 62, "3.3V", "down");
+  EDA.netTag(1575, u11.STDBY.y, "STDBY_DET", "right");
+
+  // 1C: Power Path (Q1 + D7 + R31) + 3.3V Main LDO (U1 RT9080 + C2/C3/C17/C18)
+  EDA.box(30, 390, 790, 340, "1C. 自动电源路径 (Q1 + D7) & 3.3V 低功耗主 LDO (U1 RT9080-33GJ5)", "静态电流 ~2µA；C17=100µF 抗峰值");
+  EDA.pwr(80, 480, "VBUS", "up");
+  EDA.wire([[80, 480], [125, 480]], "VBUS");
+  EDA.diodeH(147, 480, "D7", "MBR0540", "R", true);
+  EDA.wire([[169, 480], [325, 480]], "VIN");
+  // Q1 AO3401A (Power-path: D=BAT+ left, S=VIN right so body diode blocks 5V->BAT+)
+  EDA.pwr(145, 575, "BAT+", "up");
+  EDA.wire([[145, 575], [220, 575]], "BAT+");
+  EDA.pmos(244, 585, "Q1", "AO3401A", true);
+  // Q1 S->VIN, D->BAT+, G->VBUS + R31 100k->GND
+  EDA.wire([[268, 575], [305, 575], [305, 480]], "VIN");
+  EDA.dot(305, 480, "VIN");
+  EDA.wire([[244, 609], [244, 645], [80, 645], [80, 480]], "VBUS");
+  EDA.dot(80, 480, "VBUS");
+  EDA.dot(244, 645, "VBUS");
+  EDA.resV(244, 672, "R31", "100kΩ", "right");
+  EDA.wire([[244, 645], [244, 648]], "VBUS");
+  EDA.gnd(244, 696);
+
+  // C2 on VIN
+  EDA.dot(350, 480, "VIN");
+  EDA.capV(350, 525, "C2", "10µF");
+  EDA.wire([[350, 480], [350, 505]], "VIN");
+  EDA.gnd(350, 545);
+  EDA.pwr(350, 480, "VIN", "up");
+
+  // U1 RT9080-33GJ5
+  const u1 = EDA.ic(425, 455, 165, 130, "U1", "RT9080-33GJ5", [
+    { p:"1,3", name:"VIN / EN", key:"VIN" },
+    { p:"2", name:"GND", key:"GND" }
+  ], [
+    { p:"5", name:"VOUT (3.3V)", key:"OUT" }
+  ]);
+  EDA.wire([[325, 480], [385, 480], [385, u1.VIN.y], [u1.VIN.x, u1.VIN.y]], "VIN");
+  EDA.wire([[u1.GND.x, u1.GND.y], [395, u1.GND.y], [395, u1.GND.y + 35]], "GND");
+  EDA.gnd(395, u1.GND.y + 35);
+
+  // 3.3V output caps C3, C17, C18
+  EDA.wire([[u1.OUT.x, u1.OUT.y], [775, u1.OUT.y]], "3.3V");
+  EDA.pwr(775, u1.OUT.y, "3.3V", "up");
+  [[635,"C3","10µF"], [695,"C17","100µF"], [755,"C18","1µF"]].forEach(([cx, r, v]) => {
+    EDA.dot(cx, u1.OUT.y, "3.3V");
+    EDA.wire([[cx, u1.OUT.y], [cx, u1.OUT.y + 30]], "3.3V");
+    EDA.capV(cx, u1.OUT.y + 50, r, v);
+    EDA.gnd(cx, u1.OUT.y + 70);
+  });
+
+  // 1D: Battery Voltage Divider (R21/R22/C23)
+  EDA.box(30, 760, 790, 290, "1D. 电池电量采样分压 (修正原 V7 JP1 → GPIO1)", "静态漏电仅 ~5µA；4.2V → 0.759V (ADC 0dB)");
+  EDA.pwr(160, 845, "BAT+", "up");
+  EDA.wire([[160, 845], [160, 865]], "BAT+");
+  EDA.resV(160, 889, "R21", "680kΩ 1%", "right");
+  EDA.wire([[160, 913], [160, 945]], "VBAT_ADC");
+  EDA.dot(160, 932, "VBAT_ADC");
+  EDA.resV(160, 969, "R22", "150kΩ 1%", "right");
+  EDA.gnd(160, 993);
+
+  EDA.wire([[160, 932], [350, 932]], "VBAT_ADC");
+  EDA.dot(280, 932, "VBAT_ADC");
+  EDA.capV(280, 968, "C23", "100nF");
+  EDA.wire([[280, 932], [280, 948]], "VBAT_ADC");
+  EDA.gnd(280, 988);
+  EDA.netTag(350, 932, "VBAT_ADC", "right");
+  EDA.note(475, 840, 320, 145, "📐 ADC 换算公式", [
+    "V_ADC = V_BAT × 150 / (680 + 150)",
+    "      = V_BAT × 0.1807",
+    "• 满电 4.20V → 0.759V",
+    "• 欠压 3.30V → 0.596V",
+    "• ESP-IDF 配置 ADC_ATTEN_DB_0"
+  ]);
+
+  // 1E: Software LED2 (GPIO46 + 10k Pulldown + 1.5k + LED2)
+  EDA.box(850, 550, 840, 500, "1E. 软件状态指示灯 (LED2 · 接原生 GPIO46)", "高电平点亮 + 10kΩ 下拉严格满足 Strapping 要求");
+  EDA.netTag(960, 680, "LED_SW", "left");
+  EDA.wire([[960, 680], [1080, 680]], "LED_SW");
+  EDA.dot(1020, 680, "LED_SW");
+  EDA.resV(1020, 725, "R_LED2_PD", "10kΩ (必贴)", "left");
+  EDA.wire([[1020, 680], [1020, 701]], "LED_SW");
+  EDA.gnd(1020, 749);
+
+  EDA.resH(1104, 680, "R_LED2", "1.5kΩ");
+  EDA.wire([[1128, 680], [1200, 680], [1200, 705]]);
+  EDA.ledV(1200, 725, "LED2", "蓝/白:软件状态", "#2563eb", "right");
+  EDA.gnd(1200, 745);
+
+  EDA.note(900, 825, 740, 175, "💡 为什么全板仅保留这两颗 LED，且 LED2 挂在 GPIO46？", [
+    "1. LED1（硬件双色灯）由 TP4056 经 VBUS 驱动：插 USB 充电亮红、充满亮绿；拔线用电池时彻底无电，0µA 漏电。",
+    "2. LED2（软件灯）直连 ESP32-S3 原生 GPIO46：不依赖 I2C，系统启动最早期或 I2C 卡死时依然能闪烁报故障码。",
+    "3. GPIO46 是 ESP32-S3 Strapping 脚（上电须为低电平），高电平点亮 + R_LED2_PD(10kΩ) 下拉确保复位瞬间绝对为低！",
+    "4. 软件可通过 LEDC PWM 实现不同模式：慢呼吸=阅读运行、快闪=SD读写/USB传书、双闪=低电警告、休眠前拉低熄灭。"
+  ]);
+}
+
+function drawSheet2() {
+  // 2A: Main MCU U8 (All 41 pins)
+  EDA.box(30, 30, 910, 1020, "2A. 主控单元：ESP32-S3-WROOM-1-N16R8 (16MB Flash + 8MB Octal PSRAM)", "GPIO35~37 为内部 Octal PSRAM 禁连脚");
+  EDA.ic(255, 95, 455, 860, "U8", "ESP32-S3-WROOM-1-N16R8 (41 Pins)", [
+    { p:"1",  name:"GND", net:"GND", tag:true },
+    { p:"2",  name:"3V3", net:"3.3V", tag:true },
+    { p:"3",  name:"EN", net:"EN", tag:true },
+    { p:"4",  name:"GPIO4", net:"XCL", tag:true },
+    { p:"5",  name:"GPIO5", net:"D0", tag:true },
+    { p:"6",  name:"GPIO6", net:"D1", tag:true },
+    { p:"7",  name:"GPIO7", net:"D2", tag:true },
+    { p:"8",  name:"GPIO15", net:"D3", tag:true },
+    { p:"9",  name:"GPIO16", net:"D4", tag:true },
+    { p:"10", name:"GPIO17", net:"D5", tag:true },
+    { p:"11", name:"GPIO18", net:"D6", tag:true },
+    { p:"12", name:"GPIO8", net:"D7", tag:true },
+    { p:"13", name:"GPIO19 / USB_D-", net:"USB_D-", tag:true },
+    { p:"14", name:"GPIO20 / USB_D+", net:"USB_D+", tag:true },
+    { p:"15", name:"GPIO3 (RTC/ADC)", net:"EXT_GPIO", tag:true },
+    { p:"16", name:"GPIO46 (Strap-L)", net:"LED_SW", tag:true },
+    { p:"17", name:"GPIO9 (SDMMC)", net:"SD_D0", tag:true },
+    { p:"18", name:"GPIO10 (SDMMC)", net:"SD_D1", tag:true },
+    { p:"19", name:"GPIO11 (SDMMC)", net:"SD_D2", tag:true },
+    { p:"20", name:"GPIO12 (SDMMC)", net:"SD_D3", tag:true },
+    { p:"21", name:"GPIO13 (SDMMC)", net:"SD_CLK", tag:true },
+    { p:"22", name:"GPIO14 (SDMMC)", net:"SD_CMD", tag:true }
+  ], [
+    { p:"39", name:"GPIO1 / ADC1_CH0", net:"VBAT_ADC", tag:true },
+    { p:"38", name:"GPIO2 / RTC_IO", net:"RTC_INT", tag:true },
+    { p:"37", name:"GPIO43 / U0TXD", net:"UART0_TX", tag:true },
+    { p:"36", name:"GPIO44 / U0RXD", net:"UART0_RX", tag:true },
+    { p:"35", name:"GPIO42", net:"LEH", tag:true },
+    { p:"34", name:"GPIO41", net:"XSTL", tag:true },
+    { p:"33", name:"GPIO40 / I2C", net:"SCL", tag:true },
+    { p:"32", name:"GPIO39 / I2C", net:"SDA", tag:true },
+    { p:"31", name:"GPIO38", net:"U2_nINT", tag:true },
+    { p:"30", name:"GPIO37 [PSRAM禁]", net:"NC", warn:true },
+    { p:"29", name:"GPIO36 [PSRAM禁]", net:"NC", warn:true },
+    { p:"28", name:"GPIO35 [PSRAM禁]", net:"NC", warn:true },
+    { p:"27", name:"GPIO0 / BOOT", net:"BOOT", tag:true },
+    { p:"26", name:"GPIO45 (Strap)", net:"EP_STV", tag:true },
+    { p:"25", name:"GPIO48 / RMT", net:"CKV", tag:true },
+    { p:"24", name:"GPIO47 / IRQ", net:"U13_nINT", tag:true },
+    { p:"23", name:"GPIO21 / RTC_WAKE", net:"BTN_PWR", tag:true },
+    { p:"40,41", name:"GND / EPAD", net:"GND", tag:true }
+  ]);
+
+  // 2B: Reset (EN) + Boot (GPIO0) + Power Wake Button (BTN_PWR)
+  EDA.box(970, 30, 720, 380, "2B. 复位 (EN) · 工程下载 (BOOT) · 电源休眠唤醒键 (SW_PWR)", "保留 R10/C15/R15；SW_PWR 直连 RTC GPIO21");
+  // EN Circuit
+  EDA.pwr(1060, 100, "3.3V", "up");
+  EDA.resV(1060, 134, "R10", "10kΩ", "right");
+  EDA.wire([[1060, 100], [1060, 110]], "3.3V");
+  EDA.wire([[1060, 158], [1060, 210]], "EN");
+  EDA.dot(1060, 185, "EN");
+  EDA.netTag(1020, 185, "EN", "left");
+  EDA.wire([[1020, 185], [1165, 185]], "EN");
+  EDA.capV(1060, 230, "C15", "100nF", "left");
+  EDA.gnd(1060, 250);
+  EDA.swH(1185, 185, "SW_RST", "复位微动");
+  EDA.wire([[1205, 185], [1225, 185], [1225, 250]], "GND");
+  EDA.gnd(1225, 250);
+
+  // BOOT Circuit
+  EDA.pwr(1060, 305, "3.3V", "up");
+  EDA.resV(1060, 336, "R15", "10kΩ", "left");
+  EDA.wire([[1060, 305], [1060, 312]], "3.3V");
+  EDA.wire([[1060, 360], [1165, 360]], "BOOT");
+  EDA.dot(1060, 360, "BOOT");
+  EDA.netTag(1035, 360, "BOOT", "left");
+  EDA.wire([[1035, 360], [1060, 360]], "BOOT");
+  EDA.swH(1185, 360, "SW_BOOT", "下载微动");
+  EDA.wire([[1205, 360], [1225, 360], [1225, 385]], "GND");
+  EDA.gnd(1225, 385);
+
+  // SW_PWR (GPIO21 RTC Wakeup)
+  EDA.pwr(1430, 120, "3.3V", "up");
+  EDA.resV(1430, 155, "R_PWR", "10kΩ", "right");
+  EDA.wire([[1430, 120], [1430, 131]], "3.3V");
+  EDA.wire([[1430, 179], [1430, 235]], "BTN_PWR");
+  EDA.dot(1430, 210, "BTN_PWR");
+  EDA.netTag(1370, 210, "BTN_PWR", "left");
+  EDA.wire([[1370, 210], [1545, 210]], "BTN_PWR");
+  EDA.capV(1430, 255, "C_PWR", "100nF", "left");
+  EDA.gnd(1430, 275);
+  EDA.swH(1565, 210, "SW_PWR", "★ 电源/唤醒 [必焊]");
+  EDA.wire([[1585, 210], [1615, 210], [1615, 275]], "GND");
+  EDA.gnd(1615, 275);
+  EDA.note(1310, 312, 355, 82, "⚡ Deep Sleep 唤醒原理", [
+    "ESP32-S3 仅 GPIO0~21 为 RTC GPIO，SW_PWR 接",
+    "GPIO21 实现硬件 EXT0 唤醒，不经过 I2C，零延迟！"
+  ]);
+
+  // 2C: I2C Pull-ups (R4 / R6 = 4.7k)
+  EDA.box(970, 435, 720, 170, "2C. 公共 I2C 总线上拉电阻 (400kHz Fast-Mode)", "挂 U3(0x68) + U7(0x51) + U2(0x20) + U13(0x21) + 双排针");
+  EDA.pwr(1120, 495, "3.3V", "up");
+  EDA.resV(1120, 528, "R4", "4.7kΩ (原10k)", "right");
+  EDA.wire([[1120, 495], [1120, 504]], "3.3V");
+  EDA.wire([[1120, 552], [1120, 575], [1175, 575]], "SDA");
+  EDA.netTag(1175, 575, "SDA", "right");
+
+  EDA.pwr(1410, 495, "3.3V", "up");
+  EDA.resV(1410, 528, "R6", "4.7kΩ (原10k)", "right");
+  EDA.wire([[1410, 495], [1410, 504]], "3.3V");
+  EDA.wire([[1410, 552], [1410, 575], [1465, 575]], "SCL");
+  EDA.netTag(1465, 575, "SCL", "right");
+
+  // 2D: RTC U7 PCF8563T + Y1 32.768kHz + C21/C41 + C39 + R32
+  EDA.box(970, 630, 720, 420, "2D. 实时时钟 RTC：U7 (PCF8563T · 0x51) + Y1 (32.768kHz)", "修正原 V7 JP2 → GPIO2 (支持定时唤醒)");
+  const u7 = EDA.ic(1245, 710, 190, 185, "U7", "PCF8563T (SOIC-8)", [
+    { p:"1", name:"OSCI", key:"OSCI" },
+    { p:"2", name:"OSCO", key:"OSCO" },
+    { p:"8", name:"VDD", key:"VDD" },
+    { p:"4", name:"VSS", key:"VSS" }
+  ], [
+    { p:"5", name:"SDA", key:"SDA", net:"SDA", tag:true },
+    { p:"6", name:"SCL", key:"SCL", net:"SCL", tag:true },
+    { p:"3", name:"~INT", key:"INT" },
+    { p:"7", name:"CLKO (NC)", key:"CLK" }
+  ]);
+  // Crystal Y1 + C21 + C41
+  EDA.wire([[u7.OSCI.x, u7.OSCI.y], [1075, u7.OSCI.y], [1075, 815]]);
+  EDA.wire([[u7.OSCO.x, u7.OSCO.y], [1145, u7.OSCO.y], [1145, 815]]);
+  EDA.xtalH(1110, 815, "Y1", "32.768kHz");
+  EDA.wire([[1075, 815], [1090, 815]]);
+  EDA.wire([[1130, 815], [1145, 815]]);
+  EDA.dot(1075, 815); EDA.dot(1145, 815);
+  EDA.wire([[1075, 815], [1075, 855]]);
+  EDA.capV(1075, 875, "C21", "12pF", "left");
+  EDA.gnd(1075, 895);
+  EDA.wire([[1145, 815], [1145, 855]]);
+  EDA.capV(1145, 875, "C41", "12pF", "right");
+  EDA.gnd(1145, 895);
+
+  // U7 VDD + C39 + VSS
+  EDA.wire([[u7.VDD.x, u7.VDD.y], [1190, u7.VDD.y], [1190, 945]], "3.3V");
+  EDA.pwr(1190, u7.VDD.y - 2, "3.3V", "up");
+  EDA.dot(1190, u7.VDD.y, "3.3V");
+  EDA.capV(1190, 965, "C39", "100nF", "left");
+  EDA.gnd(1190, 985);
+  EDA.wire([[u7.VSS.x, u7.VSS.y], [1215, u7.VSS.y], [1215, 985]], "GND");
+  EDA.gnd(1215, 985);
+
+  // RTC_INT + R32 10k
+  EDA.wire([[u7.INT.x, u7.INT.y], [1565, u7.INT.y]], "RTC_INT");
+  EDA.dot(1515, u7.INT.y, "RTC_INT");
+  EDA.resV(1515, u7.INT.y - 38, "R32", "10kΩ", "right");
+  EDA.wire([[1515, u7.INT.y - 14], [1515, u7.INT.y]], "RTC_INT");
+  EDA.pwr(1515, u7.INT.y - 62, "3.3V", "up");
+  EDA.netTag(1565, u7.INT.y, "RTC_INT", "right");
+}
+
+function drawSheet3() {
+  // 3A: TPS651851 Full Power & Passives
+  EDA.box(30, 30, 1080, 1020, "3A. 墨水屏高压 PMIC：U3 (TPS651851RSLR · 完整 V7 阻容感二极管)", "⚠️ 高危：Pin49 EPAD 必接 VNEG_IN，严禁接 GND！");
+
+  // VIN Bulk Decoupling Bank (Top Left)
+  EDA.pwr(85, 95, "VIN", "up");
+  EDA.wire([[85, 95], [345, 95]], "VIN");
+  [[85,"C6","22µF"], [150,"C10","22µF"], [215,"C9","10µF"], [280,"C12","10µF"], [345,"C32","10µF"]].forEach(([cx, r, v]) => {
+    EDA.dot(cx, 95, "VIN");
+    EDA.wire([[cx, 95], [cx, 112]], "VIN");
+    EDA.capV(cx, 132, r, v);
+    EDA.gnd(cx, 152);
+  });
+
+  // Main U3 IC
+  const u3 = EDA.ic(340, 225, 255, 595, "U3", "TPS651851RSLR (QFN-48)", [
+    { p:"10,24", name:"VIN / VIN_P", key:"VIN", net:"VIN", tag:true },
+    { p:"45", name:"VIN3P3", key:"V33", net:"3.3V", tag:true },
+    { p:"18", name:"SDA (0x68)", key:"SDA", net:"SDA", tag:true },
+    { p:"17", name:"SCL", key:"SCL", net:"SCL", tag:true },
+    { p:"5",  name:"WAKEUP", key:"WK", net:"TPS_WAKEUP", tag:true },
+    { p:"21", name:"PWRUP", key:"PU", net:"TPS_PWRUP", tag:true },
+    { p:"12", name:"VCOM_CTRL", key:"VC", net:"TPS_VCOM_CTRL", tag:true },
+    { p:"23", name:"PWR_GOOD", key:"PG", net:"TPS_PWR_GOOD", tag:true },
+    { p:"2",  name:"NINT", key:"NI", net:"TPS_nINT", tag:true },
+    { p:"1",  name:"VREF", key:"VREF" },
+    { p:"7",  name:"INT_LDO", key:"LDO" },
+    { p:"47", name:"TS (NTC)", key:"TS" },
+    { p:"25", name:"VN_SW", key:"VNSW" },
+    { p:"4,16,22,26,27", name:"VNEG_IN", key:"VNIN" },
+    { p:"49", name:"EPAD ⚠️禁GND", key:"EPAD", warn:true },
+    { p:"6,8,14,32,41,48", name:"AGND/PGND", key:"GND", net:"GND", tag:true }
+  ], [
+    { p:"40", name:"VB_SW", key:"VBSW" },
+    { p:"42,43,37", name:"VB/VPOS/VDDH_IN", key:"VB" },
+    { p:"36", name:"VDDH_DRV", key:"PDRV" },
+    { p:"34", name:"VDDH_D", key:"PD" },
+    { p:"35", name:"VDDH_DIS (+22V)", key:"P22" },
+    { p:"33", name:"VDDH_FB", key:"PFB" },
+    { p:"44,19", name:"VPOS (+15V)", key:"P15" },
+    { p:"46", name:"V3P3 (EPD_VDD)", key:"EVDD" },
+    { p:"15", name:"VCOM", key:"VCOM" },
+    { p:"3,9", name:"VNEG (-15V)", key:"N15" },
+    { p:"28", name:"VEE_DRV", key:"NDRV" },
+    { p:"30", name:"VEE_D", key:"ND" },
+    { p:"29", name:"VEE_DIS (-20V)", key:"N20" },
+    { p:"31", name:"VEE_FB", key:"NFB" }
+  ]);
+
+  // Left side passives: VREF (C11), INT_LDO (C4), TS (R18+TH1), VN_SW (L1+D1+C1/C7/C24) + EPAD->VNEG_IN
+  EDA.wire([[u3.VREF.x, u3.VREF.y], [240, u3.VREF.y]]);
+  EDA.capV(240, u3.VREF.y + 20, "C11", "4.7µF", "left");
+  EDA.gnd(240, u3.VREF.y + 40);
+
+  EDA.wire([[u3.LDO.x, u3.LDO.y], [150, u3.LDO.y]]);
+  EDA.capV(150, u3.LDO.y + 20, "C4", "4.7µF", "left");
+  EDA.gnd(150, u3.LDO.y + 40);
+
+  // TS: R18(43k) // TH1(10k/3380K) to GND
+  EDA.wire([[u3.TS.x, u3.TS.y], [75, u3.TS.y]]);
+  EDA.dot(145, u3.TS.y);
+  EDA.resV(145, u3.TS.y + 30, "R18", "43k 1%", "right");
+  EDA.wire([[145, u3.TS.y], [145, u3.TS.y + 6]]);
+  EDA.gnd(145, u3.TS.y + 54);
+  EDA.resV(75, u3.TS.y + 30, "TH1", "NTC 10k", "right");
+  EDA.wire([[75, u3.TS.y], [75, u3.TS.y + 6]]);
+  EDA.gnd(75, u3.TS.y + 54);
+
+  // Negative Buck-Boost: VN_SW -> L1(4.7uH)->GND & D1(MBR0540, K=VN_SW, A=VNEG_IN) + C1/C7/C24 + EPAD
+  EDA.wire([[u3.VNSW.x, u3.VNSW.y], [260, u3.VNSW.y]]);
+  EDA.indH(234, u3.VNSW.y, "L1", "4.7µH");
+  EDA.wire([[208, u3.VNSW.y], [190, u3.VNSW.y], [190, u3.VNSW.y + 22]], "GND");
+  EDA.gnd(190, u3.VNSW.y + 22);
+
+  EDA.dot(275, u3.VNSW.y);
+  EDA.wire([[275, u3.VNSW.y], [275, u3.VNIN.y], [250, u3.VNIN.y]]);
+  EDA.diodeH(228, u3.VNIN.y, "D1", "MBR0540", "R", true); // A=VNEG_IN(left), K=VN_SW(right)
+  EDA.wire([[206, u3.VNIN.y], [70, u3.VNIN.y]], "VNEG_IN");
+  EDA.wire([[u3.VNIN.x, u3.VNIN.y], [300, u3.VNIN.y], [300, u3.EPAD.y], [u3.EPAD.x, u3.EPAD.y]], "VNEG_IN");
+  EDA.wire([[300, u3.EPAD.y], [300, 860], [185, 860], [185, u3.VNIN.y]], "VNEG_IN");
+  EDA.dot(185, u3.VNIN.y, "VNEG_IN");
+  [[70,"C1","4.7µF"], [125,"C7","4.7µF"], [185,"C24","4.7µF"]].forEach(([cx, r, v]) => {
+    EDA.dot(cx, u3.VNIN.y, "VNEG_IN");
+    EDA.wire([[cx, u3.VNIN.y], [cx, u3.VNIN.y + 85]], "VNEG_IN");
+    EDA.capV(cx, u3.VNIN.y + 105, r, v, "right");
+    EDA.gnd(cx, u3.VNIN.y + 125);
+  });
+  EDA.netTag(185, 895, "VNEG_IN", "right");
+
+  // Right side: Clean Staggered Power Rails (Zero Vertical Overlap!)
+  // 1) Positive Boost (Top): VIN -> L2(2.2uH) -> VB_SW(Pin40) -> D4(MBR0540) -> VB/VPOS_IN/VDDH_IN + C26/C28
+  const yBoost = 115;
+  EDA.pwr(640, yBoost, "VIN", "up");
+  EDA.wire([[640, yBoost], [665, yBoost]], "VIN");
+  EDA.indH(691, yBoost, "L2", "2.2µH");
+  EDA.wire([[717, yBoost], [760, yBoost]]);
+  EDA.dot(738, yBoost);
+  EDA.wire([[738, yBoost], [738, u3.VBSW.y], [u3.VBSW.x, u3.VBSW.y]]);
+  EDA.diodeH(782, yBoost, "D4", "MBR0540", "R", true);
+  EDA.wire([[804, yBoost], [980, yBoost]]);
+  EDA.wire([[980, yBoost], [980, u3.VB.y], [u3.VB.x, u3.VB.y]]);
+  [[860,"C26","4.7µF"], [930,"C28","4.7µF"]].forEach(([cx, r, v]) => {
+    EDA.dot(cx, yBoost);
+    EDA.wire([[cx, yBoost], [cx, yBoost + 18]]);
+    EDA.capV(cx, yBoost + 38, r, v, "right");
+    EDA.gnd(cx, yBoost + 58);
+  });
+
+  // 2) +22V Charge Pump (y=265..385): C25(10nF) + D5/D6 + C29(100nF) + C33(2.2uF) + R23(1M)/R24(47.5k) + R26(47k) + TP1
+  const y22 = 265;
+  EDA.wire([[u3.PDRV.x, u3.PDRV.y], [635, u3.PDRV.y], [635, y22], [655, y22]]);
+  EDA.capH(675, y22, "C25", "10nF");
+  EDA.wire([[695, y22], [740, y22]]);
+  EDA.diodeH(762, y22, "D6", "MBR0540", "R", true);
+  EDA.wire([[784, y22], [1005, y22]], "+22V");
+  // D5 & C29 from VDDH_D
+  EDA.wire([[u3.PD.x, u3.PD.y], [648, u3.PD.y], [648, y22 + 52], [676, y22 + 52]]);
+  EDA.diodeH(698, y22 + 52, "D5", "MBR0540", "R", true);
+  EDA.wire([[720, y22 + 52], [720, y22]]);
+  EDA.dot(720, y22);
+  EDA.dot(662, y22 + 52);
+  EDA.capV(662, y22 + 80, "C29", "100nF", "left");
+  EDA.wire([[662, y22 + 52], [662, y22 + 60]]);
+  EDA.gnd(662, y22 + 100);
+  // VDDH_DIS + C33 + R26 + TP1 + R23/R24 FB
+  EDA.wire([[u3.P22.x, u3.P22.y], [815, u3.P22.y], [815, y22]], "+22V");
+  EDA.dot(815, y22, "+22V");
+  EDA.dot(860, y22, "+22V");
+  EDA.capV(860, y22 + 30, "C33", "2.2µF/50V", "right");
+  EDA.wire([[860, y22], [860, y22 + 10]], "+22V");
+  EDA.gnd(860, y22 + 50);
+  EDA.dot(945, y22, "+22V");
+  EDA.resV(945, y22 + 32, "R26", "47k", "right");
+  EDA.wire([[945, y22], [945, y22 + 8]], "+22V");
+  EDA.gnd(945, y22 + 56);
+  EDA.tp(995, y22 - 22, "TP1", "+22V");
+  EDA.wire([[995, y22], [995, y22 - 17]], "+22V");
+  EDA.netTag(1005, y22, "+22V", "right");
+  // R23 (1M) & R24 (47.5k) Feedback
+  EDA.wire([[u3.PFB.x, u3.PFB.y], [748, u3.PFB.y]]);
+  EDA.resH(772, u3.PFB.y, "R23", "1M 1%");
+  EDA.wire([[796, u3.PFB.y], [815, u3.PFB.y], [815, u3.P22.y]], "+22V");
+  EDA.dot(732, u3.PFB.y);
+  EDA.resV(732, u3.PFB.y + 30, "R24", "47.5k 1%", "left");
+  EDA.wire([[732, u3.PFB.y], [732, u3.PFB.y + 6]]);
+  EDA.gnd(732, u3.PFB.y + 54);
+
+  // 3) Staggered Middle Rails (+15V @ 475, EPD_VDD @ 545, VCOM @ 615, -15V @ 685)
+  const midRails = [
+    { pt: u3.P15,  y: 475, net: "+15V",    c: "C31", cv: "4.7µF", r: "R29", rv: "47k",  tp: "TP4", bendX: 650 },
+    { pt: u3.EVDD, y: 545, net: "EPD_VDD", c: "C19", cv: "10µF",  r: null,  rv: null,   tp: null,  bendX: 668 },
+    { pt: u3.VCOM, y: 615, net: "EP_VCOM", c: "C5",  cv: "4.7µF", r: "R30", rv: "100k", tp: "TP5", bendX: 686 },
+    { pt: u3.N15,  y: 685, net: "-15V",    c: "C8",  cv: "4.7µF", r: "R27", rv: "47k",  tp: "TP2", bendX: 704 }
+  ];
+  midRails.forEach(m => {
+    EDA.wire([[m.pt.x, m.pt.y], [m.bendX, m.pt.y], [m.bendX, m.y], [1005, m.y]], m.net);
+    EDA.dot(795, m.y, m.net);
+    EDA.capV(795, m.y + 24, m.c, m.cv, "right");
+    EDA.wire([[795, m.y], [795, m.y + 4]], m.net);
+    EDA.gnd(795, m.y + 44);
+    if (m.r) {
+      EDA.dot(895, m.y, m.net);
+      EDA.resV(895, m.y + 26, m.r, m.rv, "right");
+      EDA.wire([[895, m.y], [895, m.y + 2]], m.net);
+      EDA.gnd(895, m.y + 50);
+    }
+    if (m.tp) {
+      EDA.tp(975, m.y - 16, m.tp, m.net);
+      EDA.wire([[975, m.y], [975, m.y - 11]], m.net);
+    }
+    EDA.netTag(1005, m.y, m.net, "right");
+  });
+
+  // 4) -20V Charge Pump (y=775..890): C20(10nF) + D2/D3 + C30(100nF) + C27(2.2uF) + R19(1M)/R20(52.3k) + R28(47k) + TP3
+  const y20 = 775;
+  EDA.wire([[u3.NDRV.x, u3.NDRV.y], [635, u3.NDRV.y], [635, y20], [655, y20]]);
+  EDA.capH(675, y20, "C20", "10nF");
+  EDA.wire([[695, y20], [740, y20]]);
+  EDA.diodeH(762, y20, "D3", "MBR0540", "L", true);
+  EDA.wire([[784, y20], [1005, y20]], "-20V");
+  // D2 & C30 from VEE_D
+  EDA.wire([[u3.ND.x, u3.ND.y], [648, u3.ND.y], [648, y20 + 48], [676, y20 + 48]]);
+  EDA.diodeH(698, y20 + 48, "D2", "MBR0540", "L", true);
+  EDA.wire([[720, y20 + 48], [720, y20]]);
+  EDA.dot(720, y20);
+  EDA.dot(662, y20 + 48);
+  EDA.capV(662, y20 + 72, "C30", "100nF", "left");
+  EDA.wire([[662, y20 + 48], [662, y20 + 52]]);
+  EDA.gnd(662, y20 + 92);
+  // VEE_DIS + C27 + R28 + TP3 + R19/R20 FB
+  EDA.wire([[u3.N20.x, u3.N20.y], [815, u3.N20.y], [815, y20]], "-20V");
+  EDA.dot(815, y20, "-20V");
+  EDA.dot(860, y20, "-20V");
+  EDA.capV(860, y20 + 28, "C27", "2.2µF/50V", "right");
+  EDA.wire([[860, y20], [860, y20 + 8]], "-20V");
+  EDA.gnd(860, y20 + 48);
+  EDA.dot(945, y20, "-20V");
+  EDA.resV(945, y20 + 30, "R28", "47k", "right");
+  EDA.wire([[945, y20], [945, y20 + 6]], "-20V");
+  EDA.gnd(945, y20 + 54);
+  EDA.tp(995, y20 - 18, "TP3", "-20V");
+  EDA.wire([[995, y20], [995, y20 - 13]], "-20V");
+  EDA.netTag(1005, y20, "-20V", "right");
+  // R19 (1M) & R20 (52.3k) Feedback
+  EDA.wire([[u3.NFB.x, u3.NFB.y], [748, u3.NFB.y], [748, y20 + 78]]);
+  EDA.resH(782, y20 + 78, "R19", "1M 1%");
+  EDA.wire([[748, y20 + 78], [758, y20 + 78]]);
+  EDA.wire([[806, y20 + 78], [815, y20 + 78], [815, y20]], "-20V");
+  EDA.dot(748, y20 + 78);
+  EDA.resV(748, y20 + 104, "R20", "52.3k 1%", "left");
+  EDA.gnd(748, y20 + 128);
+
+  // Warning note
+  EDA.note(40, 925, 650, 105, "⚠️ TPS651851 关键工程警示（严格核对自 V7 原版网表）", [
+    "1. U3 Pin 49 散热焊盘 (EPAD) 内部连负压衬底，必须连接到 VNEG_IN，严禁接 GND！",
+    "2. C20/C25/C27/C29/C30/C33/C34/C36 耐压均需 ≥ 50V (X7R)；R19/R20/R23/R24 需 1% 精度。",
+    "3. 右侧 C34~C38 五颗 1µF 高压去耦电容必须紧贴 U10 34-pin 屏座焊盘摆放。"
+  ], true);
+
+  // 3B: 34-pin Connector U10 + C34~C38 Close Decoupling
+  EDA.box(1135, 30, 555, 1020, "3B. 唯一屏座 U10 (34-pin) & 就近高压退耦 (C34~C38)", "ED060KC1 / ED060KD1");
+  EDA.ic(1250, 95, 315, 680, "U10", "THD0515-34CL-SN (34-pin)", [
+    { p:"1",  name:"VNEG", net:"-15V", tag:true },
+    { p:"2",  name:"VEE", net:"-20V", tag:true },
+    { p:"3,7,9", name:"VSS", net:"GND", tag:true },
+    { p:"6",  name:"VDD", net:"EPD_VDD", tag:true },
+    { p:"8",  name:"XCL", net:"XCL", tag:true },
+    { p:"10", name:"XLE", net:"LEH", tag:true },
+    { p:"11", name:"XOE", net:"EP_OE", tag:true },
+    { p:"12", name:"XSTL", net:"XSTL", tag:true },
+    { p:"13", name:"D0", net:"D0", tag:true },
+    { p:"14", name:"D1", net:"D1", tag:true },
+    { p:"15", name:"D2", net:"D2", tag:true },
+    { p:"16", name:"D3", net:"D3", tag:true },
+    { p:"17", name:"D4", net:"D4", tag:true },
+    { p:"18", name:"D5", net:"D5", tag:true },
+    { p:"19", name:"D6", net:"D6", tag:true },
+    { p:"20", name:"D7", net:"D7", tag:true }
+  ], [
+    { p:"34", name:"VGG", net:"+22V", tag:true },
+    { p:"33", name:"VPOS", net:"+15V", tag:true },
+    { p:"32,26", name:"VSS", net:"GND", tag:true },
+    { p:"31", name:"BORDER", net:"BORDER", tag:true, opt:true },
+    { p:"29", name:"SPV", net:"EP_STV", tag:true },
+    { p:"28", name:"CKV", net:"CKV", tag:true },
+    { p:"27", name:"MODE1", net:"EP_MODE", tag:true },
+    { p:"21", name:"VCOM", net:"EP_VCOM", tag:true },
+    { p:"4,5,22~25,30", name:"NC (悬空)", net:"NC" }
+  ]);
+
+  // C34~C38 Close to U10
+  [
+    [1190, "+22V", "C34", "1µF/50V"],
+    [1290, "-20V", "C36", "1µF/50V"],
+    [1390, "+15V", "C37", "1µF/25V"],
+    [1490, "-15V", "C35", "1µF/25V"],
+    [1590, "EP_VCOM", "C38", "1µF/25V"]
+  ].forEach(([cx, net, r, v]) => {
+    EDA.pwr(cx, 855, net, "up");
+    EDA.wire([[cx, 855], [cx, 875]], net);
+    EDA.capV(cx, 895, r, v, "right");
+    EDA.gnd(cx, 915);
+  });
+  EDA.note(1165, 960, 495, 65, "📌 布局说明：紧贴 U10 屏座引脚", [
+    "C34~C38 分别就近摆在 U10 的 34/2/33/1/21 脚旁，减少高压回流阻抗。"
+  ]);
+}
+
+function drawSheet4() {
+  // 4A: Q2 PMOS Switched 3.3V_SD + MicroSD 4-bit + 5x 47k Pull-ups + 22ohm CLK
+  EDA.box(30, 30, 1020, 1020, "4A. MicroSD 4-bit 存储 (J_SD) + PMOS 受控断电开关 (Q2 AO3401A)", "上拉电阻全部接 3.3V_SD，休眠零倒灌漏电");
+
+  // Q2 Power Switch
+  EDA.pwr(120, 155, "3.3V", "up");
+  EDA.wire([[120, 155], [215, 155]], "3.3V");
+  EDA.dot(165, 155, "3.3V");
+  EDA.resV(165, 200, "R_SD_G", "100kΩ", "left");
+  EDA.wire([[165, 155], [165, 176]], "3.3V");
+  EDA.pmos(239, 165, "Q2", "AO3401A");
+  EDA.wire([[165, 224], [165, 250], [239, 250], [239, 189]], "SD_PWR_EN");
+  EDA.dot(239, 250, "SD_PWR_EN");
+  EDA.wire([[239, 250], [320, 250]], "SD_PWR_EN");
+  EDA.netTag(320, 250, "SD_PWR_EN", "right");
+
+  // 3.3V_SD output rail + C_SD1 / C_SD2 + 5x 47k pullups
+  EDA.wire([[263, 155], [645, 155]], "3.3V_SD");
+  EDA.pwr(645, 155, "3.3V_SD", "up");
+  EDA.dot(340, 155, "3.3V_SD");
+  EDA.capV(340, 195, "C_SD1", "10µF");
+  EDA.wire([[340, 155], [340, 175]], "3.3V_SD");
+  EDA.gnd(340, 215);
+  EDA.dot(425, 155, "3.3V_SD");
+  EDA.capV(425, 195, "C_SD2", "100nF");
+  EDA.wire([[425, 155], [425, 175]], "3.3V_SD");
+  EDA.gnd(425, 215);
+
+  // J_SD MicroSD Socket
+  const jsd = EDA.ic(690, 385, 265, 390, "J_SD", "MicroSD (THD2528-11SD-GF)", [
+    { p:"7", name:"DAT0", key:"D0" },
+    { p:"8", name:"DAT1", key:"D1" },
+    { p:"1", name:"DAT2", key:"D2" },
+    { p:"2", name:"DAT3/CS", key:"D3" },
+    { p:"5", name:"CLK", key:"CLK" },
+    { p:"3", name:"CMD", key:"CMD" },
+    { p:"4", name:"VDD", key:"VDD" },
+    { p:"9", name:"CD_SW", key:"CD" },
+    { p:"6,SH", name:"VSS / SHELL", key:"GND" }
+  ], []);
+
+  // Connect VDD -> 3.3V_SD, GND -> GND
+  EDA.wire([[jsd.VDD.x, jsd.VDD.y], [595, jsd.VDD.y], [595, 155]], "3.3V_SD");
+  EDA.dot(595, 155, "3.3V_SD");
+  EDA.wire([[jsd.GND.x, jsd.GND.y], [620, jsd.GND.y], [620, jsd.GND.y + 28]], "GND");
+  EDA.gnd(620, jsd.GND.y + 28);
+
+  // 5 Pull-ups (R_SD0~R_SD4) explicitly drawn to 3.3V_SD bus!
+  EDA.wire([[175, 297], [595, 297]], "3.3V_SD");
+  EDA.dot(595, 297, "3.3V_SD");
+  [
+    ["D0", "SD_D0", "R_SD0", 230],
+    ["D1", "SD_D1", "R_SD1", 300],
+    ["D2", "SD_D2", "R_SD2", 370],
+    ["D3", "SD_D3", "R_SD3", 440],
+    ["CMD", "SD_CMD", "R_SD4", 510]
+  ].forEach(([k, net, r, px]) => {
+    const pt = jsd[k];
+    EDA.wire([[160, pt.y], [pt.x, pt.y]], net);
+    EDA.netTag(160, pt.y, net, "left");
+    EDA.dot(px, pt.y, net);
+    EDA.wire([[px, pt.y], [px, 345]], net);
+    EDA.resV(px, 321, r, "47k", "right");
+    EDA.dot(px, 297, "3.3V_SD");
+  });
+
+  // SD_CLK with 22ohm series damping resistor
+  EDA.wire([[160, jsd.CLK.y], [555, jsd.CLK.y]], "SD_CLK");
+  EDA.netTag(160, jsd.CLK.y, "SD_CLK", "left");
+  EDA.resH(579, jsd.CLK.y, "R_SDCLK", "22Ω");
+  EDA.wire([[603, jsd.CLK.y], [jsd.CLK.x, jsd.CLK.y]], "SD_CLK");
+
+  // SD_CD with 100k pullup to permanent 3.3V (so card insert triggers U13 IRQ even when SD off)
+  EDA.wire([[160, jsd.CD.y], [jsd.CD.x, jsd.CD.y]], "SD_CD");
+  EDA.netTag(160, jsd.CD.y, "SD_CD", "left");
+  EDA.dot(450, jsd.CD.y, "SD_CD");
+  EDA.resV(450, jsd.CD.y + 38, "R_SDCD", "100k", "right");
+  EDA.wire([[450, jsd.CD.y], [450, jsd.CD.y + 14]], "SD_CD");
+  EDA.pwr(450, jsd.CD.y + 62, "3.3V", "down");
+
+  EDA.note(80, 825, 910, 175, "🔋 MicroSD 深度休眠零漏电时序（软硬件协同）", [
+    "1. 上拉电阻 R_SD0~R_SD4 (47kΩ×5) 全部接在 Q2 后级的 3.3V_SD 上，绝不接常电 3.3V！",
+    "2. 仅 R_SDCD (100kΩ) 接常电 3.3V，这样在系统活跃但 TF 卡断电时，插拔卡仍能立即触发 U13 → GPIO47 中断。",
+    "3. 固件休眠前顺序：先 unmount FATFS → sdmmc_host_deinit() → 将 GPIO9~14 设为高阻(无上拉) → U13 将 SD_PWR_EN 置高关断 Q2。",
+    "4. R_SDCLK (22Ω) 紧靠 ESP32-S3 GPIO13 摆放，有效抑制 40MHz SDMMC 时钟振铃。"
+  ]);
+
+  // 4B: 2x6 Debug & Expansion Header
+  EDA.box(1080, 30, 610, 1020, "4B. 2×6 调试与扩展双排针 (J_DBG · 12-pin)", "8 路常用信号 + 4 路电源/地");
+  EDA.ic(1210, 140, 350, 420, "J_DBG", "PinHeader 2×6 (2.54 / 2.0mm)", [
+    { p:"1",  name:"3.3V 输出", net:"3.3V", tag:true },
+    { p:"3",  name:"① UART0_TX (IO43)", net:"UART0_TX", tag:true },
+    { p:"5",  name:"③ I2C_SDA (IO39)", net:"SDA", tag:true },
+    { p:"7",  name:"⑤ EXT_GPIO (IO3)", net:"EXT_GPIO", tag:true },
+    { p:"9",  name:"⑦ BOOT (IO0)", net:"BOOT", tag:true },
+    { p:"11", name:"VBUS (5V)", net:"VBUS", tag:true }
+  ], [
+    { p:"2",  name:"GND", net:"GND", tag:true },
+    { p:"4",  name:"② UART0_RX (IO44)", net:"UART0_RX", tag:true },
+    { p:"6",  name:"④ I2C_SCL (IO40)", net:"SCL", tag:true },
+    { p:"8",  name:"⑥ EXT_IO (U13.18)", net:"EXT_IO", tag:true },
+    { p:"10", name:"⑧ EN (复位)", net:"EN", tag:true },
+    { p:"12", name:"GND", net:"GND", tag:true }
+  ]);
+
+  EDA.note(1125, 620, 520, 290, "🔌 2×6 双排针典型扩展场景", [
+    "• 串口日志与救砖烧录：",
+    "  接 Pin 2(GND) + Pin 3(TX) + Pin 4(RX) + Pin 9(BOOT) + Pin 10(EN)",
+    "  可直接插外置 USB-TTL 下载器看串口启动日志。",
+    "",
+    "• 外扩 I2C 模块（重力翻转/触摸/温湿度/电量计）：",
+    "  接 Pin 1(3.3V) + Pin 2(GND) + Pin 5(SDA) + Pin 6(SCL)",
+    "  + Pin 7(原生 GPIO3 作中断/唤醒) + Pin 8(U13 EXT_IO 作复位/使能)。",
+    "",
+    "• 逻辑分析仪调试：",
+    "  双侧均提供 GND (Pin 2 & Pin 12)，探头就近接地减少过冲。"
+  ]);
+}
+
+function drawSheet5() {
+  // 5A: Dual PCA9535PW (U2 @ 0x20 & U13 @ 0x21) with all required pull-ups & decoupling
+  EDA.box(30, 30, 740, 1020, "5A. 双 PCA9535PW：U2 (0x20 屏控) + U13 (0x21 按键/外设)", "保留 V7 U2 外围 R5/R14/R16/R33/C40；新增 U13 外围");
+
+  // U2 @ 0x20
+  const u2 = EDA.ic(190, 95, 295, 365, "U2", "PCA9535PW #1 (Addr 0x20)", [
+    { p:"24", name:"VDD", key:"VDD" },
+    { p:"23", name:"SDA", key:"SDA", net:"SDA", tag:true },
+    { p:"22", name:"SCL", key:"SCL", net:"SCL", tag:true },
+    { p:"1",  name:"~INT", key:"INT" },
+    { p:"21", name:"A0 (0Ω→GND)", key:"A0" },
+    { p:"2,3,12", name:"A1/A2/VSS", key:"GND", net:"GND", tag:true },
+    { p:"4",  name:"IO0_0 (选配)", key:"IO0" }
+  ], [
+    { p:"13", name:"IO1_0 (OUT)", net:"EP_OE", tag:true },
+    { p:"14", name:"IO1_1 (OUT)", net:"EP_MODE", tag:true },
+    { p:"16", name:"IO1_3 (OUT)", net:"TPS_PWRUP", tag:true },
+    { p:"17", name:"IO1_4 (OUT)", net:"TPS_VCOM_CTRL", tag:true },
+    { p:"18", name:"IO1_5 (OUT)", net:"TPS_WAKEUP", tag:true },
+    { p:"19", name:"IO1_6 (IN)", key:"PG", net:"TPS_PWR_GOOD", tag:true },
+    { p:"20", name:"IO1_7 (IN)", key:"NI", net:"TPS_nINT", tag:true }
+  ]);
+  // U2 VDD + C40
+  EDA.wire([[u2.VDD.x, u2.VDD.y], [100, u2.VDD.y]], "3.3V");
+  EDA.pwr(100, u2.VDD.y, "3.3V", "up");
+  EDA.dot(140, u2.VDD.y, "3.3V");
+  EDA.capV(140, u2.VDD.y + 30, "C40", "100nF", "left");
+  EDA.wire([[140, u2.VDD.y], [140, u2.VDD.y + 10]], "3.3V");
+  EDA.gnd(140, u2.VDD.y + 50);
+  // U2 ~INT + R33 10k
+  EDA.wire([[u2.INT.x, u2.INT.y], [115, u2.INT.y]], "U2_nINT");
+  EDA.netTag(115, u2.INT.y, "U2_nINT", "left");
+  EDA.dot(140, u2.INT.y, "U2_nINT");
+  EDA.resV(140, u2.INT.y + 28, "R33", "10k", "left");
+  EDA.pwr(140, u2.INT.y + 52, "3.3V", "down");
+  // U2 A0 -> R5 0ohm -> GND
+  EDA.wire([[u2.A0.x, u2.A0.y], [150, u2.A0.y]]);
+  EDA.resH(126, u2.A0.y, "R5", "0Ω");
+  EDA.wire([[102, u2.A0.y], [85, u2.A0.y], [85, u2.A0.y + 22]], "GND");
+  EDA.gnd(85, u2.A0.y + 22);
+  // IO0_0 -> R_BRD (0ohm DNP) -> BORDER
+  EDA.wire([[u2.IO0.x, u2.IO0.y], [155, u2.IO0.y]], "", true);
+  EDA.resH(131, u2.IO0.y, "R_BRD", "0Ω DNP", true);
+  EDA.netTag(107, u2.IO0.y, "BORDER", "left", true);
+  // R14 / R16 pull-ups on PWR_GOOD & TPS_nINT
+  EDA.note(510, 418, 240, 62, "U2 输入上拉 (原 V7 保留)", [
+    "R14(10k)→TPS_PWR_GOOD→3.3V",
+    "R16(10k)→TPS_nINT→3.3V"
+  ]);
+
+  // U13 @ 0x21
+  const u13 = EDA.ic(190, 520, 295, 435, "U13", "PCA9535PW #2 (Addr 0x21)", [
+    { p:"24", name:"VDD", key:"VDD" },
+    { p:"23", name:"SDA", net:"SDA", tag:true },
+    { p:"22", name:"SCL", net:"SCL", tag:true },
+    { p:"1",  name:"~INT", key:"INT" },
+    { p:"21", name:"A0 (10k→3V3)", key:"A0" },
+    { p:"2,3,12", name:"A1/A2/VSS", net:"GND", tag:true },
+    { p:"17", name:"IO1_4 (OUT)", net:"SD_PWR_EN", tag:true },
+    { p:"18", name:"IO1_5 (I/O)", net:"EXT_IO", tag:true }
+  ], [
+    { p:"4",  name:"IO0_0 (必焊)", net:"BTN_UP", tag:true },
+    { p:"5",  name:"IO0_1 (必焊)", net:"BTN_DOWN", tag:true },
+    { p:"6",  name:"IO0_2 (选焊)", net:"BTN_LEFT", tag:true, opt:true },
+    { p:"7",  name:"IO0_3 (选焊)", net:"BTN_RIGHT", tag:true, opt:true },
+    { p:"8",  name:"IO0_4 (必焊)", net:"BTN_OK", tag:true },
+    { p:"9",  name:"IO0_5 (必焊)", net:"BTN_BACK", tag:true },
+    { p:"10", name:"IO0_6 (选焊)", net:"BTN_MENU", tag:true, opt:true },
+    { p:"11", name:"IO0_7 (选焊)", net:"BTN_AUX1", tag:true, opt:true },
+    { p:"13", name:"IO1_0 (选焊)", net:"BTN_AUX2", tag:true, opt:true },
+    { p:"14", name:"IO1_1 (IN)", net:"SD_CD", tag:true },
+    { p:"15", name:"IO1_2 (IN)", net:"CHRG_DET", tag:true },
+    { p:"16", name:"IO1_3 (IN)", net:"STDBY_DET", tag:true }
+  ]);
+  // U13 VDD + C_U13
+  EDA.wire([[u13.VDD.x, u13.VDD.y], [100, u13.VDD.y]], "3.3V");
+  EDA.pwr(100, u13.VDD.y, "3.3V", "up");
+  EDA.dot(140, u13.VDD.y, "3.3V");
+  EDA.capV(140, u13.VDD.y + 30, "C_U13", "100nF", "left");
+  EDA.wire([[140, u13.VDD.y], [140, u13.VDD.y + 10]], "3.3V");
+  EDA.gnd(140, u13.VDD.y + 50);
+  // U13 ~INT + R_INT2 10k
+  EDA.wire([[u13.INT.x, u13.INT.y], [115, u13.INT.y]], "U13_nINT");
+  EDA.netTag(115, u13.INT.y, "U13_nINT", "left");
+  EDA.dot(140, u13.INT.y, "U13_nINT");
+  EDA.resV(140, u13.INT.y + 28, "R_INT2", "10k", "left");
+  EDA.pwr(140, u13.INT.y + 52, "3.3V", "down");
+  // U13 A0 -> R_A0_2 10k -> 3.3V
+  EDA.wire([[u13.A0.x, u13.A0.y], [145, u13.A0.y]]);
+  EDA.resH(121, u13.A0.y, "R_A0_2", "10k");
+  EDA.pwr(97, u13.A0.y, "3.3V", "up");
+
+  // 5B: Complete Plan C Button Array (SW1~SW9 with 100k pull-up + 100nF debounce EACH!)
+  EDA.box(800, 30, 890, 1020, "5B. 方案 C 独立按键阵 (SW1~SW9 · 全部含 100kΩ 上拉 + 100nF 消抖)", "⚠️ PCA9535 无内置上拉，R_PU1~9 必贴防悬空！");
+
+  const btns = [
+    { sw:"SW1", lbl:"★ UP/上页", net:"BTN_UP", r:"R_PU1", c:"C_SW1", opt:false },
+    { sw:"SW2", lbl:"★ DOWN/下页", net:"BTN_DOWN", r:"R_PU2", c:"C_SW2", opt:false },
+    { sw:"SW5", lbl:"★ OK 确认", net:"BTN_OK", r:"R_PU5", c:"C_SW5", opt:false },
+    { sw:"SW6", lbl:"★ BACK/全刷", net:"BTN_BACK", r:"R_PU6", c:"C_SW6", opt:false },
+    { sw:"SW7", lbl:"○ MENU 菜单", net:"BTN_MENU", r:"R_PU7", c:"C_SW7", opt:true },
+    { sw:"SW3", lbl:"○ LEFT (DNP)", net:"BTN_LEFT", r:"R_PU3", c:"C_SW3", opt:true },
+    { sw:"SW4", lbl:"○ RIGHT (DNP)", net:"BTN_RIGHT", r:"R_PU4", c:"C_SW4", opt:true },
+    { sw:"SW8", lbl:"○ AUX1 (DNP)", net:"BTN_AUX1", r:"R_PU8", c:"C_SW8", opt:true },
+    { sw:"SW9", lbl:"○ AUX2 (DNP)", net:"BTN_AUX2", r:"R_PU9", c:"C_SW9", opt:true }
+  ];
+
+  // Draw in 2 neat columns (5 left, 4 right)
+  btns.forEach((b, idx) => {
+    const col = idx < 5 ? 0 : 1;
+    const row = idx < 5 ? idx : idx - 5;
+    const bx = col === 0 ? 915 : 1345;
+    const by = 140 + row * 172;
+
+    EDA.netTag(bx, by, b.net, "left", b.opt);
+    EDA.wire([[bx, by], [bx + 150, by]], b.net, b.opt);
+
+    // 100k Pull-up to 3.3V (ALWAYS solid, MUST populate even if SW is DNP!)
+    EDA.dot(bx + 50, by, b.net);
+    EDA.resV(bx + 50, by - 36, b.r, "100k", "right", false);
+    EDA.wire([[bx + 50, by], [bx + 50, by - 12]], b.net);
+    EDA.pwr(bx + 50, by - 60, "3.3V", "up");
+
+    // 100nF Debounce Cap to GND
+    EDA.dot(bx + 110, by, b.net);
+    EDA.capV(bx + 110, by + 32, b.c, "100nF", "left", b.opt);
+    EDA.wire([[bx + 110, by], [bx + 110, by + 12]], b.net, b.opt);
+    EDA.gnd(bx + 110, by + 52);
+
+    // Tactile Switch to GND
+    EDA.swH(bx + 170, by, b.sw, b.lbl, b.opt);
+    EDA.wire([[bx + 190, by], [bx + 215, by], [bx + 215, by + 52]], "GND", b.opt);
+    EDA.gnd(bx + 215, by + 52);
+  });
+
+  EDA.note(1265, 845, 395, 170, "⚠️ PCA9535PW vs PCA9555PW 关键差异", [
+    "• PCA9535PW 内部【无上拉电阻】(用于降功耗)；",
+    "  若不加 R_PU1~R_PU9 (100kΩ)，输入脚会浮空",
+    "  导致随机触发中断与额外静态电流！",
+    "• 即使 SW3/4/7/8/9 空焊不贴，也务必保留",
+    "  对应 R_PU (100kΩ) 或用 2 颗 4×100k 排阻。",
+    "• 换用 PCA9555PW 也完全脚位兼容，无需改板。"
+  ], true);
+}
+
+/* ============================================================================
+ * 4. SHEET SWITCHING, BOM TABLE, ZOOM/PAN & GPT EXPORT
+ * ============================================================================ */
+let currentSheet = "s1";
+let scale = 1, tx = 0, ty = 0;
+let dragging = false, sx = 0, sy = 0;
+const svg = document.getElementById("eda");
+const world = document.getElementById("world");
+const root = document.getElementById("sheetRoot");
+const vp = document.getElementById("viewport");
+const bomView = document.getElementById("bomView");
+
+function renderSheet(id) {
+  currentSheet = id;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.getAttribute("data-sheet") === id));
+
+  if (id === "bom") {
+    vp.style.display = "none";
+    bomView.style.display = "block";
+    renderBOMTable();
+    showOverviewInsp();
+    return;
+  }
+  vp.style.display = "block";
+  bomView.style.display = "none";
+  root.innerHTML = "";
+  CUR_G = root;
+  if (id === "s1") drawSheet1();
+  else if (id === "s2") drawSheet2();
+  else if (id === "s3") drawSheet3();
+  else if (id === "s4") drawSheet4();
+  else if (id === "s5") drawSheet5();
+  fitView();
+  showOverviewInsp();
+}
+
+function renderBOMTable(filter = "") {
+  const q = filter.trim().toLowerCase();
+  const rows = BOM.filter(r => !q || (r.ref + r.val + r.pkg + r.sheet + r.note).toLowerCase().includes(q));
+  const totalParts = BOM.reduce((a, b) => a + b.qty, 0);
+  const badge = s => s === "new" ? `<span class="tag-new">新增</span>` : s === "mod" ? `<span class="tag-mod">优化</span>` : s === "opt" ? `<span class="tag-opt">选焊DNP</span>` : `<span class="tag-v7">V7保留</span>`;
+  bomView.innerHTML = `
+    <div class="bom-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <strong>完整 BOM 元器件明细表</strong>
+          <span class="pill" style="margin-left:8px">共 ${BOM.length} 类 · 约 ${totalParts} 颗器件</span>
+        </div>
+        <div style="display:flex;gap:8px">
+          <input class="search" placeholder="筛选 BOM (如 100k, TPS, 选焊)..." value="${filter}" oninput="renderBOMTable(this.value)" />
+          <button class="btn primary" onclick="copyBOMCsv()">📄 复制 BOM (CSV)</button>
+        </div>
+      </div>
+      <table class="bom">
+        <thead><tr><th>位号</th><th>型号 / 参数值</th><th>封装</th><th>数量</th><th>图纸</th><th>类别</th><th>功能与工程备注</th></tr></thead>
+        <tbody>
+          ${rows.map(r => `<tr>
+            <td class="mono">${r.ref}</td>
+            <td class="mono">${r.val}</td>
+            <td>${r.pkg}</td>
+            <td class="mono">${r.qty}</td>
+            <td>${r.sheet}</td>
+            <td>${badge(r.status)}</td>
+            <td>${r.note}</td>
+          </tr>`).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function copyBOMCsv() {
+  const hdr = "Designator,Value,Footprint,Qty,Sheet,Status,Notes\n";
+  const body = BOM.map(r => `"${r.ref}","${r.val}","${r.pkg}",${r.qty},"${r.sheet}","${r.status}","${r.note.replace(/"/g,'""')}"`).join("\n");
+  navigator.clipboard.writeText(hdr + body).then(() => toast("✅ 已复制完整 BOM (CSV)，可直接导入 Excel 或嘉立创贴片！"));
+}
+
+function highlightNet(net) {
+  document.querySelectorAll(".hl-tag").forEach(n => n.classList.remove("hl-tag"));
+  document.querySelectorAll(".hl-wire").forEach(n => n.classList.remove("hl-wire"));
+  document.querySelectorAll(".net-el, .sch-wire").forEach(n => {
+    const dn = n.getAttribute("data-net");
+    if (dn === net) {
+      n.classList.remove("dim");
+      if (n.classList.contains("net-el")) n.classList.add("hl-tag");
+      if (n.classList.contains("sch-wire")) n.classList.add("hl-wire");
+    } else if (dn) {
+      n.classList.add("dim");
+    }
+  });
+  document.getElementById("inspTitle").textContent = "高亮网络：" + net;
+  document.getElementById("inspBadge").textContent = currentSheet.toUpperCase();
+  const relBom = BOM.filter(b => (b.note + " " + b.ref).toUpperCase().includes(net.replace("_","").toUpperCase()) || b.note.includes(net));
+  document.getElementById("inspBody").innerHTML = `
+    <div class="box info">当前页所有 <code>${net}</code> 网络标签与连线已高亮显示。可切换上方其他 Sheet 继续追踪跨页网络。</div>
+    <div style="font-weight:700;margin:8px 0 4px;font-size:11.5px;color:var(--muted)">相关 BOM 器件 (${relBom.length})</div>
+    ${relBom.length ? relBom.map(b => `<div class="kv"><span>${b.ref} (${b.val})</span><span>${b.sheet}</span></div>`).join("") : '<div style="color:var(--muted)">请切换到对应 Sheet 查看详细外围连接。</div>'}
+    <button class="btn" style="width:100%;margin-top:12px" onclick="clearHL()">清除高亮</button>
+  `;
+}
+
+function clearHL() {
+  document.querySelectorAll(".hl-tag").forEach(n => n.classList.remove("hl-tag"));
+  document.querySelectorAll(".hl-wire").forEach(n => n.classList.remove("hl-wire"));
+  document.querySelectorAll(".dim").forEach(n => n.classList.remove("dim"));
+  showOverviewInsp();
+}
+
+function showOverviewInsp() {
+  const sheetInfo = {
+    s1: ["Sheet 1 · 供电 / USB-C / 2×LED", "包含 J1+U4+R2/R7 原生 USB、U11 TP4056 (R9=2.4k)+LED1双色灯+防倒灌肖特基、Q1+D7+U1 RT9080 电源路径、R21/R22 电量采样与 GPIO46 软件灯 LED2。"],
+    s2: ["Sheet 2 · ESP32-S3 & RTC", "主控 U8 全 41 脚真实映射；EN(R10/C15/SW_RST)、BOOT(R15/SW_BOOT)、RTC 唤醒电源键 SW_PWR(R_PWR/C_PWR)、I2C 4.7k 上拉 R4/R6、PCF8563T + Y1 + C21/C41。"],
+    s3: ["Sheet 3 · TPS651851 & 34-pin 屏", "完整还原 V7 实测全部 36+ 颗阻容感二极管 (L1/L2, D1~D6, C1~C38, R18~R30, TH1 NTC, TP1~TP5) 与 34-pin 屏座 U10。"],
+    s4: ["Sheet 4 · MicroSD 4-bit & 2×6 排针", "Q2 AO3401A 切换 3.3V_SD；R_SD0~R_SD4 (5×47k) 明确上拉至 3.3V_SD 防倒灌；R_SDCLK=22Ω；J_DBG 2×6 排针含 8 路常用信号。"],
+    s5: ["Sheet 5 · 双 PCA9535 & 方案 C 按键", "U2(0x20) 保持 V7 零改动；新增 U13(0x21) 独立中断 GPIO47；SW1~SW9 每路均配 100kΩ 上拉 (PCA9535 无内置上拉！) 与 100nF 消抖电容。"],
+    bom: ["Sheet 6 · 完整 BOM 明细", "涵盖约 106 颗完整器件，可直接筛选或复制 CSV 导入嘉立创下单贴片。"]
+  }[currentSheet];
+
+  document.getElementById("inspTitle").textContent = sheetInfo[0];
+  document.getElementById("inspBadge").textContent = "器件级 V1.1";
+  document.getElementById("inspBody").innerHTML = `
+    <div class="box info">${sheetInfo[1]}</div>
+    <div class="box warn">
+      <strong>⚠️ 3 条投板零失误检查项：</strong><br>
+      1. <code>U3 Pin49 (EPAD)</code> 接 <code>VNEG_IN</code>，严禁接 GND。<br>
+      2. <code>PCA9535PW</code> 无内置上拉，<code>R_PU1~9 (100kΩ)</code> 必须贴装。<br>
+      3. <code>R_SD0~4 (47kΩ)</code> 必须接 PMOS 后级 <code>3.3V_SD</code>。
+    </div>
+    <div style="font-weight:700;margin:8px 0 4px;font-size:11.5px;color:var(--muted)">PCB 推荐层数</div>
+    <div class="kv"><span>推荐层数</span><span>4 层板 (10×10cm内低成本)</span></div>
+    <div class="kv"><span>2 层板可行性</span><span>勉强可布但不推荐 (见文档)</span></div>
+    <div class="kv"><span>I2C 上拉</span><span>4.7kΩ (R4 / R6)</span></div>
+    <div class="kv"><span>充电电流</span><span>~500mA (R9 = 2.4kΩ)</span></div>
+  `;
+}
+
+// Pan & Zoom
+function applyTf() {
+  world.setAttribute("transform", `translate(${tx},${ty}) scale(${scale})`);
+  document.getElementById("zVal").textContent = Math.round(scale * 100) + "%";
+}
+function fitView() { scale = 0.98; tx = 17; ty = 10; applyTf(); }
+function toSvg(cx, cy) { const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy; return pt.matrixTransform(svg.getScreenCTM().inverse()); }
+
+vp.addEventListener("wheel", e => {
+  e.preventDefault();
+  const p = toSvg(e.clientX, e.clientY);
+  const ns = Math.max(0.5, Math.min(4, scale * (e.deltaY < 0 ? 1.15 : 0.87)));
+  tx = p.x - (p.x - tx) * (ns / scale);
+  ty = p.y - (p.y - ty) * (ns / scale);
+  scale = ns; applyTf();
+}, { passive: false });
+vp.addEventListener("mousedown", e => {
+  if (e.target.closest(".net-el")) return;
+  dragging = true; vp.classList.add("dragging");
+  const p = toSvg(e.clientX, e.clientY);
+  sx = p.x - tx; sy = p.y - ty;
+});
+window.addEventListener("mousemove", e => {
+  if (!dragging) return;
+  const p = toSvg(e.clientX, e.clientY);
+  tx = p.x - sx; ty = p.y - sy; applyTf();
+});
+window.addEventListener("mouseup", () => { dragging = false; vp.classList.remove("dragging"); });
+
+document.getElementById("zIn").onclick = () => { const ns = Math.min(4, scale*1.2); tx = 860-(860-tx)*(ns/scale); ty = 540-(540-ty)*(ns/scale); scale=ns; applyTf(); };
+document.getElementById("zOut").onclick = () => { const ns = Math.max(0.5, scale*0.82); tx = 860-(860-tx)*(ns/scale); ty = 540-(540-ty)*(ns/scale); scale=ns; applyTf(); };
+document.getElementById("btnFit").onclick = fitView;
+document.getElementById("btnClear").onclick = clearHL;
+document.getElementById("btnTheme").onclick = e => {
+  document.body.classList.toggle("dark");
+  e.target.textContent = document.body.classList.contains("dark") ? "浅色图纸" : "深色蓝图";
+};
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => renderSheet(t.getAttribute("data-sheet")));
+
+document.getElementById("searchBox").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  const q = e.target.value.trim();
+  if (!q) { clearHL(); return; }
+  // Search in BOM first to jump to its sheet
+  const m = BOM.find(b => b.ref.toUpperCase().includes(q.toUpperCase()) || b.val.toUpperCase().includes(q.toUpperCase()));
+  if (m) {
+    const sm = { "Sheet 1":"s1", "Sheet 2":"s2", "Sheet 3":"s3", "Sheet 4":"s4", "Sheet 5":"s5" };
+    const key = Object.keys(sm).find(k => m.sheet.startsWith(k));
+    if (key) renderSheet(sm[key]);
+    toast(`定位到 ${m.ref} (${m.val}) → ${m.sheet}`);
+    return;
+  }
+  highlightNet(q.toUpperCase());
+});
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+document.getElementById("btnCopyGPT").onclick = () => {
+  const payload = JSON.stringify({
+    project: "EPDiy-Reader V1 (ED060KC1/KD1 34-pin, ESP32-S3-N16R8, Dual PCA9535, SDMMC 4-bit, Native USB-C, 2 LEDs)",
+    critical_rules: [
+      "U3 TPS651851 Pin49 EPAD MUST connect to VNEG_IN (-17V), NEVER GND",
+      "U8 GPIO35/36/37 reserved for internal Octal PSRAM (NC)",
+      "PCA9535PW has NO internal pull-ups: R_PU1~R_PU9 (100k) MUST be populated on U13 inputs",
+      "MicroSD pull-ups R_SD0~R_SD4 (47k) MUST connect to switched 3.3V_SD (after Q2 AO3401A)",
+      "GPIO46 (LED2 software LED) active-high + R_LED2_PD (10k) to GND for strapping",
+      "Recommended 4-layer PCB (Top/GND/Power/Bottom)"
+    ],
+    bom: BOM
+  }, null, 2);
+  navigator.clipboard.writeText("```json\n" + payload + "\n```").then(() => {
+    toast("✅ 已复制完整器件级 BOM + 硬件约束 (JSON)，可直接发给 GPT 开发！");
+  }).catch(() => toast("请手动在 Sheet 6 点击复制 CSV"));
+};
+
+renderSheet("s1");
+</script>
+</body>
+</html>

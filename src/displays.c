@@ -18,6 +18,26 @@ const EpdDisplay_t ED060XC3 = {
     .display_type = DISPLAY_TYPE_GENERIC,
 };
 
+// 6.0" 300 PPI Carta panels (34-pin THD0515-34CL-SN, 8-bit bus).
+// Native scan is 1448 (source) x 1072 (gate); use EPD_ROT_PORTRAIT for 1072x1448 e-reader UI.
+const EpdDisplay_t ED060KC1 = {
+    .width = 1448,
+    .height = 1072,
+    .bus_width = 8,
+    .bus_speed = 20,
+    .default_waveform = &epdiy_ED060XC3,
+    .display_type = DISPLAY_TYPE_GENERIC,
+};
+
+const EpdDisplay_t ED060KD1 = {
+    .width = 1448,
+    .height = 1072,
+    .bus_width = 8,
+    .bus_speed = 20,
+    .default_waveform = &epdiy_ED060XC3,
+    .display_type = DISPLAY_TYPE_GENERIC,
+};
+
 const EpdDisplay_t ED097OC4 = {
     .width = 1200,
     .height = 825,
